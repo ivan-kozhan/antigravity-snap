@@ -18,11 +18,11 @@ const built = await esbuild.build({
 const jsCode = built.outputFiles[0].text;
 
 const html = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>框选截图</title>
+<title>Screen Snip</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body {
@@ -31,7 +31,7 @@ const html = `<!DOCTYPE html>
     height: 100%;
     background: var(--color-background-primary, #111318);
     color: var(--color-text-primary, #f1f5f9);
-    font-family: var(--font-sans, "Microsoft YaHei UI", system-ui, -apple-system, sans-serif);
+    font-family: var(--font-sans, "Segoe UI", system-ui, -apple-system, sans-serif);
     font-size: 13px;
     line-height: 1.45;
   }
@@ -360,23 +360,23 @@ const html = `<!DOCTYPE html>
           <path d="M6 2v14a2 2 0 0 0 2 2h14"/>
           <path d="M18 22V8a2 2 0 0 0-2-2H2"/>
         </svg>
-        <span id="snip-btn-text">开始框选截图</span>
+        <span id="snip-btn-text">Start Region Capture</span>
       </button>
 
       <div class="delay-row">
-        <span class="delay-label">截屏延时（方便切窗口）</span>
-        <div class="segmented" role="group" aria-label="截屏延时">
-          <button type="button" class="seg-btn active" data-delay="0">立即</button>
-          <button type="button" class="seg-btn" data-delay="2000">2 秒</button>
-          <button type="button" class="seg-btn" data-delay="4000">4 秒</button>
+        <span class="delay-label">Capture delay (time to switch windows)</span>
+        <div class="segmented" role="group" aria-label="Capture delay">
+          <button type="button" class="seg-btn active" data-delay="0">Now</button>
+          <button type="button" class="seg-btn" data-delay="2000">2 s</button>
+          <button type="button" class="seg-btn" data-delay="4000">4 s</button>
         </div>
       </div>
 
       <div class="toggles-group">
         <label class="toggle-row" for="toggle-auto-open">
           <span class="toggle-text">
-            <span class="toggle-title">打开面板时立即开始框选</span>
-            <span class="toggle-sub">点“框选截图”直接截屏，按 Esc 取消即可留在面板</span>
+            <span class="toggle-title">Start snipping when panel opens</span>
+            <span class="toggle-sub">Opens capture immediately; press Esc to stay in the panel</span>
           </span>
           <span class="switch">
             <input id="toggle-auto-open" type="checkbox" checked />
@@ -386,8 +386,8 @@ const html = `<!DOCTYPE html>
 
         <label class="toggle-row" for="toggle-hide-host">
           <span class="toggle-text">
-            <span class="toggle-title">截屏时隐藏 Antigravity 窗口</span>
-            <span class="toggle-sub">方便截取背后软件，截完或取消自动恢复</span>
+            <span class="toggle-title">Hide Antigravity window while snipping</span>
+            <span class="toggle-sub">Capture windows behind it; restores on finish or cancel</span>
           </span>
           <span class="switch">
             <input id="toggle-hide-host" type="checkbox" />
@@ -397,8 +397,8 @@ const html = `<!DOCTYPE html>
 
         <label id="auto-send-row" class="toggle-row" for="toggle-auto-send">
           <span class="toggle-text">
-            <span class="toggle-title">截完自动发送到当前对话</span>
-            <span class="toggle-sub">框选松手后立即发送，免去再点一次按钮</span>
+            <span class="toggle-title">Auto-send to current chat after capture</span>
+            <span class="toggle-sub">Sends immediately after releasing the mouse</span>
           </span>
           <span class="switch">
             <input id="toggle-auto-send" type="checkbox" />
@@ -411,14 +411,14 @@ const html = `<!DOCTYPE html>
     <div id="status-bar" class="status-bar" hidden></div>
 
     <div id="empty-state" class="empty-state">
-      <strong>点击上方按钮开始框选屏幕</strong>
-      拖动鼠标选择任意区域，松开即完成截图。<br/>
-      截完会自动复制到剪贴板，也可直接一键发送到当前对话。
+      <strong>Click the button above to capture a screen region</strong>
+      Drag to select any area and release to finish.<br/>
+      The image is copied to your clipboard and can be sent straight to chat.
     </div>
 
     <div id="preview-section" class="card" hidden>
       <div class="preview-frame">
-        <img id="preview-img" alt="框选截图预览" />
+        <img id="preview-img" alt="Captured screenshot preview" />
       </div>
 
       <div class="meta-row">
@@ -426,7 +426,7 @@ const html = `<!DOCTYPE html>
           <span id="meta-size" class="size-tag"></span>
           <span id="meta-time"></span>
         </div>
-        <button id="delete-btn" type="button" class="ghost-btn">删除</button>
+        <button id="delete-btn" type="button" class="ghost-btn">Delete</button>
       </div>
 
       <div id="attach-row" class="attach-row" hidden>
@@ -435,13 +435,13 @@ const html = `<!DOCTYPE html>
       </div>
 
       <div id="send-row" class="send-row" hidden>
-        <input id="note-input" class="note-input" type="text" placeholder="附带说明（可选，例如：帮我看看这个报错）" />
-        <button id="send-btn" type="button" class="send-btn">发送到当前对话</button>
+        <input id="note-input" class="note-input" type="text" placeholder="Optional note (e.g., explain this error)" />
+        <button id="send-btn" type="button" class="send-btn">Send to Current Chat</button>
       </div>
     </div>
 
     <div id="history-section" class="card" hidden>
-      <div class="history-title">最近截图</div>
+      <div class="history-title">Recent Captures</div>
       <div id="history-list" class="history-list"></div>
     </div>
   </div>

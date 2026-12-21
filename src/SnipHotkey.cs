@@ -169,11 +169,11 @@ namespace ScreenSnipHotkey
 
         private readonly TargetPreset[] _targetPresets = new TargetPreset[]
         {
-            new TargetPreset("auto", "自动识别 AI 窗口（推荐）", ""),
-            new TargetPreset("antigravity", "固定：Antigravity", "antigravity"),
-            new TargetPreset("deepseek", "固定：DeepSeek Harness", "deepseek harness"),
-            new TargetPreset("active", "贴回当前所在窗口（通用/网页 AI）", ""),
-            new TargetPreset("clipboard", "仅复制到剪贴板", "")
+            new TargetPreset("auto", "Auto-detect AI window (recommended)", ""),
+            new TargetPreset("antigravity", "Pinned: Antigravity", "antigravity"),
+            new TargetPreset("deepseek", "Pinned: DeepSeek Harness", "deepseek harness"),
+            new TargetPreset("active", "Active window (universal / web AI)", ""),
+            new TargetPreset("clipboard", "Clipboard only", "")
         };
 
         private static readonly string[] KNOWN_AI_PROCESS_KEYWORDS = new string[]
@@ -222,7 +222,7 @@ namespace ScreenSnipHotkey
 
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = CreateTrayIcon();
-            _trayIcon.Text = "AI 框选截图助手";
+            _trayIcon.Text = "AI Screen Snip Helper";
             _trayIcon.Visible = true;
             _trayIcon.DoubleClick += delegate { TriggerSnip(); };
 
@@ -287,13 +287,13 @@ namespace ScreenSnipHotkey
         {
             ContextMenuStrip menu = new ContextMenuStrip();
 
-            _snipItem = new ToolStripMenuItem("框选截图 (Alt + A)");
+            _snipItem = new ToolStripMenuItem("Snip Region (Alt + A)");
             _snipItem.Click += delegate { TriggerSnip(); };
             menu.Items.Add(_snipItem);
 
             menu.Items.Add(new ToolStripSeparator());
 
-            ToolStripMenuItem targetSub = new ToolStripMenuItem("截图粘贴目标");
+            ToolStripMenuItem targetSub = new ToolStripMenuItem("Paste Target");
             foreach (TargetPreset t in _targetPresets)
             {
                 TargetPreset tp = t;
@@ -310,7 +310,7 @@ namespace ScreenSnipHotkey
             }
             menu.Items.Add(targetSub);
 
-            _autoPasteItem = new ToolStripMenuItem("截完自动粘贴到目标对话框");
+            _autoPasteItem = new ToolStripMenuItem("Auto-paste into target chat after capture");
             _autoPasteItem.Checked = _autoPaste;
             _autoPasteItem.Click += delegate
             {
@@ -321,7 +321,7 @@ namespace ScreenSnipHotkey
             };
             menu.Items.Add(_autoPasteItem);
 
-            _hideHostItem = new ToolStripMenuItem("截屏时隐藏目标 AI 窗口");
+            _hideHostItem = new ToolStripMenuItem("Hide target AI window while snipping");
             _hideHostItem.Checked = _hideHost;
             _hideHostItem.Click += delegate
             {
@@ -332,7 +332,7 @@ namespace ScreenSnipHotkey
             };
             menu.Items.Add(_hideHostItem);
 
-            ToolStripMenuItem hotkeySub = new ToolStripMenuItem("切换快捷键");
+            ToolStripMenuItem hotkeySub = new ToolStripMenuItem("Change Hotkey");
             foreach (HotkeyPreset p in _presets)
             {
                 HotkeyPreset preset = p;
@@ -345,7 +345,7 @@ namespace ScreenSnipHotkey
 
             menu.Items.Add(new ToolStripSeparator());
 
-            ToolStripMenuItem exitItem = new ToolStripMenuItem("退出截屏快捷键助手");
+            ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit Screen Snip Helper");
             exitItem.Click += delegate { ExitCleanly(); };
             menu.Items.Add(exitItem);
 
@@ -442,9 +442,9 @@ namespace ScreenSnipHotkey
 
         private void UpdateMenuLabels()
         {
-            string label = _registered && _activePreset != null ? _activePreset.Label : "未注册";
-            _snipItem.Text = "框选截图 (" + label + ")";
-            _trayIcon.Text = "AI 框选截图 (" + label + ")";
+            string label = _registered && _activePreset != null ? _activePreset.Label : "Unregistered";
+            _snipItem.Text = "Snip Region (" + label + ")";
+            _trayIcon.Text = "AI Screen Snip (" + label + ")";
             foreach (KeyValuePair<string, ToolStripMenuItem> kv in _presetMenuItems)
             {
                 kv.Value.Checked = (_registered && _activePreset != null && kv.Key == _activePreset.Id);
@@ -490,8 +490,8 @@ namespace ScreenSnipHotkey
                     WriteStatus("fallback_from_" + preferred.Id);
                     _trayIcon.ShowBalloonTip(
                         4000,
-                        "快捷键已被占用",
-                        preferred.Label + " 已被其他软件占用，已自动切换为 " + candidate.Label + "（右键托盘图标可修改）",
+                        "Hotkey already in use",
+                        preferred.Label + " is used by another app. Switched to " + candidate.Label + " (right-click tray icon to change).",
                         ToolTipIcon.Info
                     );
                     return;
@@ -501,8 +501,8 @@ namespace ScreenSnipHotkey
             WriteStatus("register_failed");
             _trayIcon.ShowBalloonTip(
                 4000,
-                "截屏快捷键注册失败",
-                "常用快捷键均被其他软件占用，可右键托盘图标手动触发截图。",
+                "Failed to register snip hotkey",
+                "All preset hotkeys are in use by other apps. Right-click the tray icon to trigger a snip manually.",
                 ToolTipIcon.Warning
             );
         }
@@ -514,12 +514,12 @@ namespace ScreenSnipHotkey
             {
                 SaveHotkeyConfig();
                 WriteStatus("switched");
-                _trayIcon.ShowBalloonTip(2000, "快捷键已切换", "当前框选截图快捷键：" + preset.Label, ToolTipIcon.Info);
+                _trayIcon.ShowBalloonTip(2000, "Hotkey updated", "Current snip hotkey: " + preset.Label, ToolTipIcon.Info);
             }
             else
             {
                 if (prev != null) TryRegister(prev);
-                _trayIcon.ShowBalloonTip(3000, "切换失败", preset.Label + " 已被其他程序占用，请换一个快捷键。", ToolTipIcon.Warning);
+                _trayIcon.ShowBalloonTip(3000, "Switch failed", preset.Label + " is used by another app. Please choose a different hotkey.", ToolTipIcon.Warning);
             }
         }
 

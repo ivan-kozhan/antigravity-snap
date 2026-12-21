@@ -1,29 +1,29 @@
 ---
 name: snip
-description: 触发 Windows 屏幕框选截图并将截图直接传给 AI 查看；或打开右侧“框选截图”面板。当用户说“框选截图”、“截个图”、“截屏看看”、提到 Alt + A 截图或使用 /snip 时使用此技能。
+description: Trigger a Windows region screenshot and pass it directly to the AI, or open the Screen Snip side panel. Use when the user asks to take a region screenshot, snip the screen, mentions Alt + A screenshot capture, or uses /snip.
 ---
 
-# 框选截图（Screen Snip）
+# Screen Snip
 
-本技能配合 `screen-snip_snip` MCP 服务器使用。
+This skill works with the `screen-snip_snip` MCP server.
 
-## 0. 用户最常用的方式：Alt + A（无需 AI 参与）
+## 0. Most Common Method: Alt + A (No AI Needed)
 
-插件启动后会在系统托盘运行一个快捷键助手。用户在任意界面按 `Alt + A` 即可框选截图，截图会自动粘贴到 Antigravity 对话框输入框。
-如果用户问“怎么截图”，优先告诉他按 `Alt + A`。若快捷键被其他软件（如微信）占用，助手会自动换成 `Alt + Q` 等备用键，可右键托盘图标查看或修改。
+Once the plugin starts, a hotkey helper runs in the system tray. Pressing `Alt + A` anywhere lets the user drag to select a region, and the screenshot is pasted automatically into the Antigravity chat input box.
+If the user asks how to take a screenshot, tell them to press `Alt + A` first. If `Alt + A` is already taken by another app (such as WeChat), the helper automatically falls back to `Alt + Q` or another backup key; they can view or change it by right-clicking the tray icon.
 
-## 1. 直接触发框选截图
+## 1. Trigger a Region Screenshot Directly
 
-当用户要求立刻截屏（例如 `/snip`、“帮我框选截图”、“3 秒后截屏”）时：
+When the user asks for an immediate screenshot (e.g. `/snip`, "take a region screenshot", "snip in 3 seconds"):
 
-1. 调用 MCP 工具 `snip_region`（如需延迟切窗口，传入 `delayMs`，例如 `3000`）。
-2. 屏幕会冻结并弹出框选遮罩，用户拖动鼠标框选后松开即完成（`Esc` 或右键取消）。
-3. 工具直接返回截图图片，收到后按用户需求分析画面即可。用户取消时简短回复已取消。
+1. Call the MCP tool `snip_region` (pass `delayMs`, e.g. `3000`, if the user needs time to switch windows first).
+2. The screen freezes with a selection overlay. The user drags to select a region and releases to finish (`Esc` or right-click cancels).
+3. The tool returns the captured image directly. Analyze it according to the user's request. If cancelled, reply briefly that it was cancelled.
 
-## 2. 打开可视化截屏面板
+## 2. Open the Visual Snip Panel
 
-当用户说“打开框选截图面板”时，调用 `open_snip_panel`（参数 `{}`），会在右侧面板打开「框选截图」界面。
+When the user says "open the Screen Snip panel", call `open_snip_panel` (with `{}`) to open the Screen Snip UI in the right side panel.
 
-## 3. 查看来自面板的截图
+## 3. View a Screenshot from the Panel
 
-当消息中引用了截图 ID（例如 `snip_...`）时，调用 `get_screenshot`（传入 `id`，省略则取最新一张）获取图像后回答。
+When a message references a screenshot ID (e.g. `snip_...`), call `get_screenshot` (pass `id`, or omit it for the latest capture) to retrieve the image and answer.

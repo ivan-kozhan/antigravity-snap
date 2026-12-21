@@ -29,7 +29,7 @@ interface PanelLaunchPayload {
   settings?: Partial<PanelSettings>;
 }
 
-const app = new App({ name: '框选截图', version: '1.0.0' }, {});
+const app = new App({ name: 'Screen Snip', version: '1.0.0' }, {});
 
 let captures: CaptureMeta[] = [];
 let activeCapture: CaptureDetail | null = null;
@@ -78,7 +78,7 @@ const el = {
 function formatTime(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   } catch {
     return '';
   }
@@ -127,10 +127,10 @@ function render() {
   if (isCapturing) {
     el.snipBtnText.textContent =
       selectedDelayMs > 0
-        ? `准备截图中（${selectedDelayMs / 1000}秒后冻结屏幕）…`
-        : '请拖动鼠标框选区域（Esc / 右键取消）…';
+        ? `Preparing capture (freezing screen in ${selectedDelayMs / 1000}s)…`
+        : 'Drag to select region (Esc / right-click to cancel)…';
   } else {
-    el.snipBtnText.textContent = '开始框选截图';
+    el.snipBtnText.textContent = 'Start Region Capture';
   }
 
   for (const btn of el.delayButtons) {
@@ -157,21 +157,21 @@ function render() {
     el.previewSection.hidden = false;
     el.previewImg.src = activeCapture.dataUrl;
     el.metaSize.textContent = `${activeCapture.width} × ${activeCapture.height}`;
-    el.metaTime.textContent = `${formatTime(activeCapture.createdAt)}${activeCapture.clipboard ? ' · 已复制剪贴板' : ''}`;
+    el.metaTime.textContent = `${formatTime(activeCapture.createdAt)}${activeCapture.clipboard ? ' · Copied to clipboard' : ''}`;
 
     // Context attachment bar
     el.attachRow.hidden = !canUpdateContext;
     const isAttached = attachedId === activeCapture.id;
     el.attachBadge.textContent = isAttached
-      ? '已附加到下一条消息（直接打字发送即可）'
-      : '未附加到下一条消息';
+      ? 'Attached to next message (just type and send)'
+      : 'Not attached to next message';
     el.attachBadge.dataset.attached = isAttached ? 'true' : 'false';
-    el.attachToggleBtn.textContent = isAttached ? '取消附加' : '附加到下条消息';
+    el.attachToggleBtn.textContent = isAttached ? 'Detach' : 'Attach to next message';
 
     // Direct send bar
     el.sendRow.hidden = !canMessage;
     el.sendBtn.disabled = isSending || isCapturing;
-    el.sendBtn.textContent = isSending ? '发送中…' : '发送到当前对话';
+    el.sendBtn.textContent = isSending ? 'Sending…' : 'Send to Current Chat';
   } else {
     el.emptyState.hidden = false;
     el.previewSection.hidden = true;
@@ -207,12 +207,12 @@ async function attachCaptureToContext(capture: CaptureDetail | null) {
         content: [
           {
             type: 'text',
-            text: `用户附加了一张框选截图（ID: ${capture.id}，尺寸: ${capture.width}×${capture.height}）。请调用 screen-snip 插件的 get_screenshot 工具（传入 id: "${capture.id}"）查看该截图内容。`,
+            text: `The user attached a region screenshot (ID: ${capture.id}, size: ${capture.width}×${capture.height}). Please call the screen-snip plugin's get_screenshot tool (with id: "${capture.id}") to view it.`,
           },
           {
             type: 'resource_link',
             uri: `snip://captures/${capture.id}`,
-            name: `框选截图 (${capture.width}×${capture.height})`,
+            name: `Screen Snip (${capture.width}×${capture.height})`,
             mimeType: 'image/png',
           },
         ],
@@ -237,7 +237,7 @@ async function selectCapture(id: string) {
       render();
     }
   } catch (err) {
-    setStatus(`加载截图失败：${err instanceof Error ? err.message : String(err)}`, 'error');
+    setStatus(`Failed to load screenshot: ${err instanceof Error ? err.message : String(err)}`, 'error');
   }
 }
 
@@ -276,8 +276,8 @@ async function handleSendToChat() {
 
   const note = el.noteInput.value.trim();
   const promptText = note
-    ? `${note}\n\n[已附框选截图 ID: ${activeCapture.id}，尺寸 ${activeCapture.width}×${activeCapture.height}，请调用 get_screenshot 查看图像]`
-    : `请查看我刚框选的屏幕截图（ID: ${activeCapture.id}，尺寸 ${activeCapture.width}×${activeCapture.height}），调用 get_screenshot 查看图像并告诉我上面的内容或问题。`;
+    ? `${note}\n\n[Attached region screenshot ID: ${activeCapture.id}, size ${activeCapture.width}×${activeCapture.height}. Please call get_screenshot to view the image.]`
+    : `Please view the region screenshot I just captured (ID: ${activeCapture.id}, size ${activeCapture.width}×${activeCapture.height}). Call get_screenshot to inspect it and describe what you see or help with the issue.`;
 
   try {
     // Clear any stale attached context pill before sending so old screenshots don't tag along
@@ -289,9 +289,9 @@ async function handleSendToChat() {
       content: [{ type: 'text', text: promptText }],
     });
     el.noteInput.value = '';
-    setStatus('已发送到当前对话！', 'success');
+    setStatus('Sent to current chat!', 'success');
   } catch (err) {
-    setStatus(`发送失败：${err instanceof Error ? err.message : String(err)}`, 'error');
+    setStatus(`Failed to send: ${err instanceof Error ? err.message : String(err)}`, 'error');
   } finally {
     isSending = false;
     render();
@@ -303,8 +303,8 @@ async function handleSnip() {
   isCapturing = true;
   setStatus(
     selectedDelayMs > 0
-      ? `将在 ${selectedDelayMs / 1000} 秒后冻结屏幕${hideHost ? '（已隐藏主窗口）' : ''}…`
-      : '拖动鼠标框选任意区域，松开完成（Esc 或右键取消）',
+      ? `Freezing screen in ${selectedDelayMs / 1000}s${hideHost ? ' (host window hidden)' : ''}…`
+      : 'Drag to select any region, release to capture (Esc or right-click to cancel)',
     'info',
   );
   render();
@@ -328,12 +328,12 @@ async function handleSnip() {
     }).structuredContent;
 
     if (sc?.status === 'cancelled') {
-      setStatus('已取消框选截图', 'info');
+      setStatus('Region capture cancelled', 'info');
     } else if (sc?.capture) {
       activeCapture = sc.capture;
       if (sc.captures) captures = sc.captures;
       setStatus(
-        `截图成功（${sc.capture.width}×${sc.capture.height}）${sc.capture.clipboard ? '，已复制剪贴板' : ''}`,
+        `Captured (${sc.capture.width}×${sc.capture.height})${sc.capture.clipboard ? ' · copied to clipboard' : ''}`,
         'success',
       );
       if (autoSend && canMessage) {
@@ -342,10 +342,10 @@ async function handleSnip() {
         await attachCaptureToContext(sc.capture);
       }
     } else {
-      setStatus('未获取到截图结果，请重试', 'error');
+      setStatus('No screenshot result returned. Please try again.', 'error');
     }
   } catch (err) {
-    setStatus(`截图失败：${err instanceof Error ? err.message : String(err)}`, 'error');
+    setStatus(`Capture failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
   } finally {
     isCapturing = false;
     render();
@@ -385,11 +385,11 @@ async function handleDeleteActive() {
     if (captures.length > 0) {
       await selectCapture(captures[0].id);
     } else {
-      setStatus('已删除截图', 'info');
+      setStatus('Screenshot deleted', 'info');
       render();
     }
   } catch (err) {
-    setStatus(`删除失败：${err instanceof Error ? err.message : String(err)}`, 'error');
+    setStatus(`Delete failed: ${err instanceof Error ? err.message : String(err)}`, 'error');
   }
 }
 

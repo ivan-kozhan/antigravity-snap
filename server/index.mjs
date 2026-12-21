@@ -196,7 +196,7 @@ function readCaptureBase64(item) {
 function runRegionCapture(delayMs = 0, hideHost = false) {
   return new Promise((resolve, reject) => {
     if (!fs.existsSync(CAPTURE_EXE)) {
-      reject(new Error(`找不到截图程序：${CAPTURE_EXE}`));
+      reject(new Error(`Capture executable not found: ${CAPTURE_EXE}`));
       return;
     }
 
@@ -246,7 +246,7 @@ function runRegionCapture(delayMs = 0, hideHost = false) {
       }
 
       if (code !== 0) {
-        reject(new Error(parsed?.message || stderr.trim() || `截图程序异常退出 (code ${code})`));
+        reject(new Error(parsed?.message || stderr.trim() || `Capture process exited unexpectedly (code ${code})`));
         return;
       }
 
@@ -298,8 +298,8 @@ server.setRequestHandler(ListResourcesRequestSchema, async () => {
     resources: [
       {
         uri: APP_URI,
-        name: '框选截图面板',
-        description: '框选截图侧边面板 UI',
+        name: 'Screen Snip Panel',
+        description: 'Screen Snip side-panel UI',
         mimeType: 'text/html;profile=mcp-app',
         _meta: {
           ui: {
@@ -309,8 +309,8 @@ server.setRequestHandler(ListResourcesRequestSchema, async () => {
       },
       ...captures.slice(0, 10).map((c) => ({
         uri: `snip://captures/${c.id}`,
-        name: `框选截图 ${c.width}×${c.height} (${c.id})`,
-        description: `框选截图，尺寸 ${c.width}×${c.height}`,
+        name: `Screen Snip ${c.width}×${c.height} (${c.id})`,
+        description: `Region screenshot, ${c.width}×${c.height}`,
         mimeType: 'image/png',
       })),
     ],
@@ -322,8 +322,8 @@ server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
     resourceTemplates: [
       {
         uriTemplate: 'snip://captures/{id}',
-        name: '框选截图图像',
-        description: '按 ID 读取已保存的框选截图 PNG 图像',
+        name: 'Screen Snip Image',
+        description: 'Read a saved region screenshot PNG image by ID',
         mimeType: 'image/png',
       },
     ],
@@ -355,7 +355,7 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     const id = uri.slice('snip://captures/'.length);
     const item = loadIndex().find((c) => c.id === id);
     if (!item) {
-      throw new Error(`未找到截图资源：${id}`);
+      throw new Error(`Screenshot resource not found: ${id}`);
     }
     return {
       contents: [
@@ -368,27 +368,27 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     };
   }
 
-  throw new Error(`未知资源 URI：${uri}`);
+  throw new Error(`Unknown resource URI: ${uri}`);
 });
 
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   const universalTools = [
     {
       name: 'snip_region',
-      title: '框选屏幕截图',
-      description: '立即（或延时后）弹出 Windows 框选截图遮罩，用户拖动鼠标框选屏幕任意区域后直接返回截图图片内容。',
+      title: 'Capture Screen Region',
+      description: 'Immediately (or after a delay) opens the Windows region capture overlay. Once the user drags to select a region, returns the captured image directly.',
       inputSchema: {
         type: 'object',
         properties: {
           delayMs: {
             type: 'number',
-            description: '截图前等待的毫秒数（0~10000，默认 0）。如果用户需要先切换窗口，可设为 2000 或 3000。',
+            description: 'Milliseconds to wait before capturing (0–10000, default 0). Set to 2000 or 3000 if the user needs to switch windows first.',
             minimum: 0,
             maximum: 10000,
           },
           hideHost: {
             type: 'boolean',
-            description: '截屏前是否临时隐藏当前 AI 主窗口，截完自动恢复（默认读取配置）。',
+            description: 'Whether to temporarily hide the current AI main window before capturing and restore it afterwards (defaults to saved setting).',
           },
         },
         additionalProperties: false,
@@ -396,14 +396,14 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     },
     {
       name: 'get_screenshot',
-      title: '读取已截取的屏幕图片',
-      description: '读取最近截取的屏幕图片（返回真实图像内容）。不传 id 时默认返回最新一张截图。',
+      title: 'Get Captured Screenshot',
+      description: 'Read a recently captured screenshot (returns the actual image). Omit id to return the latest screenshot.',
       inputSchema: {
         type: 'object',
         properties: {
           id: {
             type: 'string',
-            description: '截图 ID（例如 snip_...），省略则返回最新一张截图。',
+            description: 'Screenshot ID (e.g. snip_...). Omit to return the latest screenshot.',
           },
         },
         additionalProperties: false,
@@ -419,8 +419,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     tools: [
       {
         name: 'open_snip_panel',
-        title: '框选截图',
-        description: '在右侧辅助面板打开「框选截图」界面，用户可点击按钮框选屏幕区域并一键发给当前对话。',
+        title: 'Screen Snip',
+        description: 'Open the Screen Snip UI in the right side panel so the user can capture a screen region and send it to the current chat.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -434,7 +434,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             entrypoints: [
               {
                 type: 'aux_pane',
-                title: '框选截图',
+                title: 'Screen Snip',
               },
             ],
           },
@@ -443,8 +443,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       ...universalTools,
       {
         name: 'app_capture_region',
-        title: 'App: 框选截图',
-        description: '仅供框选截图面板调用：弹出框选遮罩并返回预览图与元数据。',
+        title: 'App: Capture Region',
+        description: 'Panel internal tool: open the region capture overlay and return preview image and metadata.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -467,8 +467,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: 'app_save_settings',
-        title: 'App: 保存面板设置',
-        description: '仅供框选截图面板调用：保存打开即截屏、自动发送、隐藏主窗口、默认延时等开关设置。',
+        title: 'App: Save Panel Settings',
+        description: 'Panel internal tool: persist auto-capture on open, auto-send, hide host window, and default delay settings.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -487,8 +487,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: 'app_list_captures',
-        title: 'App: 列出历史截图',
-        description: '仅供框选截图面板调用：返回最近截图列表。',
+        title: 'App: List Captures',
+        description: 'Panel internal tool: return the list of recent screenshots.',
         inputSchema: {
           type: 'object',
           properties: {},
@@ -502,8 +502,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: 'app_get_capture',
-        title: 'App: 获取单张截图预览',
-        description: '仅供框选截图面板调用：返回指定截图的 Data URL。',
+        title: 'App: Get Capture Preview',
+        description: 'Panel internal tool: return the Data URL for a specific screenshot.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -520,8 +520,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: 'app_delete_capture',
-        title: 'App: 删除截图',
-        description: '仅供框选截图面板调用：删除指定历史截图。',
+        title: 'App: Delete Capture',
+        description: 'Panel internal tool: delete a saved screenshot from history.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -550,7 +550,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [
         {
           type: 'text',
-          text: `已打开「框选截图」面板（当前保存了 ${captures.length} 张最近截图）。点击面板中的“框选截图”按钮即可框选屏幕任意区域。`,
+          text: `Opened Screen Snip panel (${captures.length} recent screenshot${captures.length === 1 ? '' : 's'} saved). Click "Capture Region" in the panel to select any screen area.`,
         },
       ],
       structuredContent: {
@@ -573,7 +573,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const result = await runRegionCapture(args?.delayMs ?? 0, hideHost);
     if (result.status === 'cancelled') {
       return {
-        content: [{ type: 'text', text: '用户取消了框选截图。' }],
+        content: [{ type: 'text', text: 'User cancelled region capture.' }],
         structuredContent: { status: 'cancelled' },
       };
     }
@@ -583,7 +583,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [
         {
           type: 'text',
-          text: `框选截图已完成（ID: ${item.id}，尺寸: ${item.width}×${item.height}${item.clipboard ? '，已同时复制到剪贴板' : ''}）。`,
+          text: `Region capture complete (ID: ${item.id}, size: ${item.width}×${item.height}${item.clipboard ? ', copied to clipboard' : ''}).`,
         },
         {
           type: 'image',
@@ -612,8 +612,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           {
             type: 'text',
             text: args?.id
-              ? `找不到 ID 为 ${args.id} 的截图，请重新框选截图。`
-              : '当前还没有保存的框选截图，请先框选一张截图。',
+              ? `Screenshot with ID ${args.id} was not found. Please take a new screenshot.`
+              : 'No saved screenshots found yet. Please take a screenshot first.',
           },
         ],
       };
@@ -624,7 +624,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [
         {
           type: 'text',
-          text: `已读取框选截图（ID: ${item.id}，尺寸: ${item.width}×${item.height}，时间: ${item.createdAt}）。`,
+          text: `Loaded screenshot (ID: ${item.id}, size: ${item.width}×${item.height}, created: ${item.createdAt}).`,
         },
         {
           type: 'image',
@@ -746,7 +746,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     };
   }
 
-  throw new Error(`未知工具：${name}`);
+  throw new Error(`Unknown tool: ${name}`);
 });
 
 const transport = new StdioServerTransport();

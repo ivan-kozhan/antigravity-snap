@@ -251,8 +251,8 @@ namespace ScreenSnip
             else
             {
                 // Top-center floating hint on primary monitor
-                string hint = "拖动鼠标框选截图区域  |  Esc 或右键取消";
-                using (Font font = new Font("Microsoft YaHei UI", 11f, FontStyle.Regular))
+                string hint = "Drag to select region  |  Esc or right-click to cancel";
+                using (Font font = new Font("Segoe UI", 11f, FontStyle.Regular))
                 {
                     SizeF textSize = g.MeasureString(hint, font);
                     int padX = 18;
