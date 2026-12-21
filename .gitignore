@@ -1,1 +1,8 @@
-.source
+node_modules/
+dist/
+ui/dist/
+bin/
+*.exe
+*.zip
+.DS_Store
+Thumbs.db

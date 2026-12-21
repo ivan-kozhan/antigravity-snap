@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "snip": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/server/index.mjs",
+        "--data-dir=${PLUGIN_DATA}",
+        "--plugin-root=${PLUGIN_ROOT}"
+      ]
+    }
+  }
+}

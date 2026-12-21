@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0EA5E9"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="104" height="104" rx="24" fill="url(#bg)"/>
+  <!-- Dashed crop frame -->
+  <rect x="34" y="34" width="60" height="60" rx="6" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="8 6" opacity="0.85"/>
+  <!-- Corner brackets -->
+  <path d="M28 46 V32 Q28 28 32 28 H46" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <path d="M82 28 H96 Q100 28 100 32 V46" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <path d="M28 82 V96 Q28 100 32 100 H46" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <path d="M82 100 H96 Q100 100 100 96 V82" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+  <!-- Center crosshair -->
+  <circle cx="64" cy="64" r="7" fill="#FFFFFF"/>
+  <path d="M64 49 V55 M64 73 V79 M49 64 H55 M73 64 H79" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+</svg>
