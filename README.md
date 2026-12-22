@@ -1,72 +1,156 @@
 <div align="center">
 
-<img src="assets/logo.svg" width="96" alt="Screen Snip logo" />
+<img src="assets/logo.svg" width="96" height="96" alt="Screen Snip logo" />
 
 # Screen Snip for Antigravity & Multi-AI
 
-### Press `Alt + A` → drag a box → the screenshot lands in Antigravity, DeepSeek Harness, or any AI app
+**Press `Alt + A` → drag a box → annotate if needed → hit `Enter`.**  
+Your screenshot lands directly in **Antigravity, DeepSeek Harness, Claude, Cursor, Windsurf, ChatGPT**, or any AI app.
+
+<p>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0ea5e9?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 / 11" />
+  <img src="https://img.shields.io/badge/node-%3E%3D18-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 18+" />
+  <img src="https://img.shields.io/badge/MCP-stdio%20server-2563eb?style=flat-square" alt="MCP Server" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<p>
+  <a href="#why">Why</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#shortcuts--usage">Shortcuts</a> ·
+  <a href="#manual-setup-for-other-mcp-clients">MCP Setup</a> ·
+  <a href="#faq">FAQ</a>
+</p>
+
+<br />
+
+<img src="docs/screenshots/capture-markup.png" width="880" alt="Screen Snip native capture overlay with inline markup tools — mosaic redaction, highlight rectangles, arrow callout, text annotation, and floating DPI-aware toolbar" />
+
+<sub><i>Native capture overlay with inline markup — blur secrets with Mosaic, point out bugs with Arrows &amp; Text, then press Enter to paste straight into your AI chat.</i></sub>
 
 </div>
-
-<!-- Demo GIF: place at docs/demo.gif and uncomment -->
-<!-- ![demo](docs/demo.gif) -->
 
 ---
 
 ## Why
 
-Sending your screen to an AI desktop app used to take five steps:
+Sending part of your screen to an AI desktop app used to take five steps:
 
-> Press PrintScreen → save to Screenshots → back to chat → click attach → pick the file → send
+> ~~Press PrintScreen → save to Screenshots → switch to chat → click attach → pick the file → send~~
 
-With Screen Snip:
+With **Screen Snip**:
 
-> **Press `Alt + A` → drag a box → release.** The screenshot is already pasted into the input box. Just hit Enter.
+> **Press `Alt + A` → drag a box → annotate (optional) → press `Enter`.**  
+> The flattened screenshot is copied to your clipboard and pasted straight into your AI chat input.
 
-## What's New in v1.1.0 (Multi-AI Support)
+---
 
-| | |
+## Screenshots
+
+<table>
+  <tr>
+    <td width="56%" valign="top" align="center">
+      <img src="docs/screenshots/tray-menu.png" alt="System tray context menu with Multi-AI Paste Target submenu" />
+      <br />
+      <strong>Multi-AI System Tray Targeting</strong>
+      <br />
+      <sub>Auto-detects active/recent AI apps, pins a specific host, or targets any browser tab in standalone mode.</sub>
+    </td>
+    <td width="44%" valign="top" align="center">
+      <img src="docs/screenshots/side-panel.png" width="320" alt="Antigravity Side Panel UI with capture controls, delay selector, preview, and capture history" />
+      <br />
+      <strong>Antigravity Side Panel</strong>
+      <br />
+      <sub>Delay capture (Now / 2s / 4s), hide host window, attach notes, and browse recent captures.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Features
+
+| Feature | What it does |
 | :--- | :--- |
-| ⌨️ **Global `Alt + A` hotkey** | Works from any app without switching windows first |
-| 🤖 **Multi-AI smart targeting** | Automatically detects active/recent **Antigravity, DeepSeek Harness, Claude, Cursor, Windsurf, Doubao, ChatGPT** windows — plus an "Active Window" mode for web AI chats in your browser |
-| 🖱️ **Lossless region snip** | Freezes the screen across multi-monitor & high-DPI setups; `Esc` or right-click cancels |
-| 📋 **Auto-paste into chat** | Brings your AI app back to front and pastes via `Ctrl + V` (also stays on clipboard) |
-| 🙈 **Precision window hiding** | Temporarily hides only the target AI window while snipping, then restores it |
-| 🔁 **Hotkey conflict fallback** | Automatically falls back to `Alt + Q` / `Ctrl + Shift + X` / `F1` if `Alt + A` is taken |
-| 🧹 **Multi-host auto-exit** | Starts with Antigravity or DeepSeek Harness and exits cleanly within 1s once all connected AI hosts close |
-| 🔌 **Standard stdio MCP server** | Expose clean `snip_region` and `get_screenshot` tools to DeepSeek Harness, Claude Desktop, Cursor, or any MCP client via `--generic` |
+| ⌨️ **Global `Alt + A` hotkey** | Trigger a capture from any app without switching windows first |
+| ✏️ **Inline markup & redaction** | Floating DPI-aware toolbar with **Arrow**, **Rectangle**, **Pen**, **Text**, and **Mosaic blur**, 6 colors, S/M/L sizes, Undo/Redo, and 8-handle selection resize/move |
+| 🤖 **Multi-AI smart targeting** | Auto-detects **Antigravity, DeepSeek Harness, Claude, Cursor, Windsurf, Doubao, ChatGPT** — plus **Active Window** mode for web AI chats in your browser |
+| 🖱️ **Lossless region snip** | Freezes the screen across multi-monitor & high-DPI setups; layered `Esc` or right-click cancellation |
+| 📋 **Auto-paste into chat** | Brings your AI app back to front and pastes via `Ctrl + V` (always stays on your clipboard too) |
+| 🙈 **Precision window hiding** | Temporarily hides only the target AI window while snipping, then restores it cleanly |
+| 🔁 **Hotkey conflict fallback** | Automatically falls back to `Alt + Q`, `Ctrl + Shift + X`, or `F1` if `Alt + A` is already taken |
+| 🧹 **Multi-host auto-exit** | Starts with Antigravity or DeepSeek Harness and exits cleanly within 1s once all connected hosts close |
+| 🔌 **Standard stdio MCP server** | Exposes clean `snip_region` and `get_screenshot` tools to DeepSeek Harness, Claude Desktop, Cursor, or any MCP client via `--generic` |
+
+---
 
 ## Install
 
-**Requires:** Windows 10 / 11, [Node.js](https://nodejs.org) 18+
+> [!NOTE]
+> **Requirements:** Windows 10 / 11 and [Node.js](https://nodejs.org) 18+.
 
 ### Option 1: Release package (recommended)
 
-1. Download the latest `screen-snip-vX.X.X-windows.zip` from [Releases](https://github.com/shdajshdjk/antigravity-screen-snip/releases)
-2. Unzip and double-click **`install.cmd`** (installs for Antigravity, and auto-configures **DeepSeek Harness** if detected)
-3. Restart Antigravity or DeepSeek Harness, then press **`Alt + A`**
+1. Download the latest `screen-snip-vX.X.X-windows.zip` from [Releases](https://github.com/shdajshdjk/antigravity-screen-snip/releases).
+2. Unzip and double-click **`install.cmd`** (installs for Antigravity and auto-configures **DeepSeek Harness** if detected).
+3. Restart Antigravity or DeepSeek Harness, then press **`Alt + A`**.
 
-### Option 2: From source
+### Option 2: Build from source
 
-Download this repo (**Code** → **Download ZIP**), unzip, and double-click **`install.cmd`**. The script builds and installs automatically.
+Download this repository (**Code** → **Download ZIP**), unzip, and double-click **`install.cmd`**. The script compiles the native helpers, bundles the MCP server, and installs everything automatically.
 
-### Option 3: Standalone mode (for Claude, Cursor, web ChatGPT/Gemini, etc.)
+### Option 3: Standalone mode (Claude, Cursor, web ChatGPT / Gemini, etc.)
 
-If you don't use Antigravity or DeepSeek Harness and want to pair Screen Snip directly with **Doubao, Claude Desktop, Cursor, or web ChatGPT / DeepSeek / Gemini**:
+Use Screen Snip with any desktop or browser AI app without an MCP host:
 
-- Unzip the release package and double-click **`start-standalone.cmd`** to start the tray helper.
-- Right-click the blue tray icon → **Paste Target**, and choose **Auto-detect AI window** or **Active window (web AI / any app)**, then press `Alt + A` anytime to snip and paste.
+1. Unzip the release package and double-click **`start-standalone.cmd`** to launch the tray helper.
+2. Right-click the blue tray icon → **Paste Target** → choose **Auto-detect AI window** or **Active window (universal / web AI)**.
+3. Press **`Alt + A`** anytime to snip, annotate, and auto-paste.
 
 ### Uninstall
 
 Double-click **`uninstall.cmd`**, then restart Antigravity / DeepSeek Harness.
 
+---
+
+## Shortcuts & Usage
+
+### Global & Chat
+
+| Action | Description |
+| :--- | :--- |
+| `Alt + A` | Start region capture from anywhere |
+| Right-click blue tray icon | Switch Paste Target, change hotkey, toggle auto-paste or window hiding, or exit |
+| `/snip` or *"take a screenshot"* | Have the AI trigger a region capture and inspect the image directly via MCP |
+
+### Capture Overlay & Inline Markup
+
+| Key / Action | Description |
+| :--- | :--- |
+| Drag on frozen screen | Select capture region (drag handles or interior to resize / move) |
+| `A` / `1` | Toggle **Arrow** tool (hold `Shift` to snap to 45°) |
+| `R` / `2` | Toggle **Rectangle** tool (hold `Shift` for a square) |
+| `P` / `3` | Toggle **Freehand Pen** tool |
+| `T` / `4` | Toggle **Text** callout tool |
+| `B` / `5` | Toggle **Mosaic** blur tool (great for redacting API keys & secrets) |
+| `Ctrl + Z` | Undo last annotation |
+| `Ctrl + Y` or `Ctrl + Shift + Z` | Redo annotation |
+| `Enter` or `Ctrl + C` | Confirm capture, copy flattened PNG to clipboard, and auto-paste |
+| `Esc` or Right-click | Layered cancel: dismiss text → cancel stroke → exit tool → cancel capture |
+
+> [!TIP]
+> The floating toolbar is never included in the exported screenshot — only your selected region and annotations are flattened into the final PNG.
+
+---
+
 ## Manual Setup for Other MCP Clients
 
-`server/index.mjs` is a standard stdio MCP server. Passing `--generic` (or `--host=deepseek-harness`) exposes only the two core tools: `snip_region` (open region selector) and `get_screenshot` (read screenshot).
+`server/index.mjs` is a standard stdio MCP server. Passing `--generic` (or `--host=deepseek-harness`) exposes the two core tools: `snip_region` (open region selector) and `get_screenshot` (read screenshot).
 
 <details>
-<summary>DeepSeek Harness manual config (<code>~/.dsh/profiles/desktop/cordis.patch.yml</code>)</summary>
+<summary><strong>DeepSeek Harness</strong> manual config (<code>~/.dsh/profiles/desktop/cordis.patch.yml</code>)</summary>
 
 ```yaml
 - id: mcp-screen-snip
@@ -85,7 +169,7 @@ Double-click **`uninstall.cmd`**, then restart Antigravity / DeepSeek Harness.
 </details>
 
 <details>
-<summary>Claude Desktop / Cursor / Codex generic MCP config</summary>
+<summary><strong>Claude Desktop / Cursor / Codex</strong> generic MCP config</summary>
 
 ```json
 {
@@ -104,46 +188,40 @@ Double-click **`uninstall.cmd`**, then restart Antigravity / DeepSeek Harness.
 
 </details>
 
-## Usage
-
-| Action | Description |
-| :--- | :--- |
-| `Alt + A` | Start region capture |
-| Drag and release | Finish capture and auto-paste into the active/recent AI chat input |
-| `Esc` or right-click | Cancel capture |
-| Right-click blue tray icon | Switch target AI, change hotkey, toggle auto-paste/hide window, or exit |
-| Type `/snip` or ask "take a screenshot" in chat | Have the AI trigger a region capture and view it directly |
+---
 
 ## FAQ
 
-**`Alt + A` does nothing?**
-Another app (like WeChat or QQ) may own `Alt + A`. Screen Snip automatically switches to a fallback key; right-click the blue tray icon to check or change it.
+<details>
+<summary><strong><code>Alt + A</code> does nothing?</strong></summary>
 
-**Antivirus false positive?**
-Registering a global hotkey, simulating `Ctrl + V`, and hiding windows can trigger heuristic alerts on unsigned binaries. All source code is in [`src/`](src/) and you can compile locally with Option 2.
+Another app (such as WeChat or QQ) may already own `Alt + A`. Screen Snip automatically switches to a fallback shortcut (`Alt + Q`, `Ctrl + Shift + X`, or `F1`). Right-click the blue tray icon → **Change Hotkey** to view or switch it.
 
-**Where are screenshots saved?**
-Locally in `%USERPROFILE%\.gemini\antigravity\plugin_data\screen-snip\captures\`. Nothing is uploaded.
+</details>
 
-**macOS / Linux?**
-Windows only for now.
+<details>
+<summary><strong>Antivirus false positive?</strong></summary>
 
-## Project Structure
+Registering a global hotkey, simulating `Ctrl + V`, and hiding windows can trigger heuristic alerts on unsigned binaries. All source code is in [`src/`](src/) and you can compile locally with [Option 2](#option-2-build-from-source).
 
-```text
-src/SnipCapture.cs      Region capture app (screen freeze, selection overlay, precision window hiding, PNG save)
-src/SnipHotkey.cs       Multi-AI tray hotkey helper (Alt + A, smart target detection, auto-paste, multi-host exit)
-server/index.mjs        Standard MCP server (Antigravity full mode & generic minimal mode)
-ui/                     Antigravity side-panel UI
-skills/snip/            Antigravity skill instructions
-scripts/                Build, install (multi-host aware), uninstall, and release packaging scripts
-start-standalone.cmd    Standalone entry point (use Alt + A without an MCP host)
-```
+</details>
+
+<details>
+<summary><strong>Where are screenshots saved?</strong></summary>
+
+Locally in `%USERPROFILE%\.gemini\antigravity\plugin_data\screen-snip\captures\`. Nothing is uploaded unless you send it to your AI chat.
+
+</details>
+
+<details>
+<summary><strong>macOS / Linux support?</strong></summary>
+
+Windows 10 / 11 only for now.
+
+</details>
+
+---
 
 ## Disclaimer
 
 This is a community open-source project and is not affiliated with Google or DeepSeek.
-
-## License
-
-[MIT](LICENSE)
