@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace ScreenSnip.Core;
 
+public sealed record CapturedItem(string Path, int Width, int Height, string? Tag, string? Note);
+
 public static class ChatPasteHelper
 {
     private const string TagAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -15,6 +17,20 @@ public static class ChatPasteHelper
             chars[i] = TagAlphabet[Random.Shared.Next(TagAlphabet.Length)];
         }
         return new string(chars);
+    }
+
+    public static string GenerateUniqueNoteTag(IEnumerable<string> existingTags)
+    {
+        var used = new HashSet<string>(existingTags, StringComparer.OrdinalIgnoreCase);
+        for (int attempt = 0; attempt < 64; attempt++)
+        {
+            string candidate = GenerateNoteTag();
+            if (!used.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+        return GenerateNoteTag();
     }
 
     public static string? NormalizeNote(string? note)
@@ -40,10 +56,75 @@ public static class ChatPasteHelper
         return trimmedTag.Length > 0 ? $"[{trimmedTag}] {normalized}" : normalized;
     }
 
+    public static string? FormatNotesBlock(IEnumerable<string?> notes)
+    {
+        var lines = new List<string>();
+        foreach (string? note in notes)
+        {
+            string? normalized = NormalizeNote(note);
+            if (normalized != null)
+            {
+                lines.Add(normalized);
+            }
+        }
+        return lines.Count > 0 ? string.Join("\n", lines) : null;
+    }
+
+    public static List<CapturedItem> ParseCaptureResults(string? stdout)
+    {
+        var results = new List<CapturedItem>();
+        JsonObject? obj = ParseLastJsonLine(stdout);
+        if (obj == null) return results;
+
+        if (obj["captures"] is JsonArray arr && arr.Count > 0)
+        {
+            foreach (JsonNode? node in arr)
+            {
+                if (node is not JsonObject item) continue;
+                string? path = item["path"]?.GetValue<string>();
+                if (string.IsNullOrWhiteSpace(path)) continue;
+                int width = item["width"]?.GetValue<int>() ?? 0;
+                int height = item["height"]?.GetValue<int>() ?? 0;
+                string? tag = item["tag"]?.GetValue<string>();
+                string? note = NormalizeNote(item["note"]?.GetValue<string>());
+                results.Add(new CapturedItem(path, width, height, tag, note));
+            }
+            if (results.Count > 0) return results;
+        }
+
+        string? singlePath = obj["path"]?.GetValue<string>();
+        if (!string.IsNullOrWhiteSpace(singlePath))
+        {
+            int width = obj["width"]?.GetValue<int>() ?? 0;
+            int height = obj["height"]?.GetValue<int>() ?? 0;
+            string? tag = obj["tag"]?.GetValue<string>();
+            string? note = NormalizeNote(obj["note"]?.GetValue<string>());
+            results.Add(new CapturedItem(singlePath, width, height, tag, note));
+        }
+
+        return results;
+    }
+
     public static string? ParseCaptureNote(string? stdout)
     {
         JsonObject? obj = ParseLastJsonLine(stdout);
-        return NormalizeNote(obj?["note"]?.GetValue<string>());
+        if (obj == null) return null;
+
+        if (obj["captures"] is JsonArray arr && arr.Count > 0)
+        {
+            var notes = new List<string?>();
+            foreach (JsonNode? node in arr)
+            {
+                if (node is JsonObject item)
+                {
+                    notes.Add(item["note"]?.GetValue<string>());
+                }
+            }
+            string? block = FormatNotesBlock(notes);
+            if (block != null) return block;
+        }
+
+        return NormalizeNote(obj["note"]?.GetValue<string>());
     }
 
     private static JsonObject? ParseLastJsonLine(string? stdout)

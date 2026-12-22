@@ -758,6 +758,16 @@ public sealed class TrayHost : IDisposable
         Directory.CreateDirectory(capturesDir);
         string outPath = Path.Combine(capturesDir, "hotkey_latest.png");
 
+        // Clean up previous multi-snap files from earlier hotkey sessions
+        try
+        {
+            foreach (string stale in Directory.GetFiles(capturesDir, "hotkey_latest_*.png"))
+            {
+                File.Delete(stale);
+            }
+        }
+        catch { }
+
         var args = new StringBuilder();
         args.Append("--out \"").Append(outPath).Append("\" --delay 0");
 
@@ -783,22 +793,29 @@ public sealed class TrayHost : IDisposable
 
         if (exitCode != 0) return;
 
-        string? chatNote = ChatPasteHelper.ParseCaptureNote(stdout);
+        List<CapturedItem> captures = ChatPasteHelper.ParseCaptureResults(stdout);
+        if (captures.Count == 0 && File.Exists(outPath))
+        {
+            captures.Add(new CapturedItem(outPath, 0, 0, null, ChatPasteHelper.ParseCaptureNote(stdout)));
+        }
+        if (captures.Count == 0) return;
+
+        string? combinedNotes = ChatPasteHelper.FormatNotesBlock(captures.Select(c => c.Note));
 
         if (_autoPaste && targetWindow != IntPtr.Zero && NativeMethods.IsWindow(targetWindow))
         {
-            if (string.IsNullOrEmpty(chatNote))
+            if (captures.Count == 1 && string.IsNullOrEmpty(combinedNotes))
             {
-                // Image-only capture: PNG is already on clipboard from snip-capture.exe
+                // Single image-only capture: PNG is already on clipboard from snip-capture.exe
                 FocusWindowReliably(targetWindow);
                 Thread.Sleep(220);
                 SendCtrlV();
             }
             else
             {
-                // Text-first, image-second: plain text pastes synchronously (<30ms),
-                // and PNG pastes last so nothing overwrites it while the app decodes the image.
-                bool textCopied = TrySetClipboardText(chatNote);
+                // Text-first, images-second: plain text pastes synchronously (<30ms),
+                // then each PNG pastes sequentially with a brief settle delay.
+                bool textCopied = !string.IsNullOrEmpty(combinedNotes) && TrySetClipboardText(combinedNotes);
 
                 FocusWindowReliably(targetWindow);
                 Thread.Sleep(220);
@@ -812,10 +829,17 @@ public sealed class TrayHost : IDisposable
                     Thread.Sleep(80);
                 }
 
-                if (TrySetImageToClipboard(outPath))
+                for (int i = 0; i < captures.Count; i++)
                 {
-                    Thread.Sleep(40);
-                    SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_V);
+                    if (TrySetImageToClipboard(captures[i].Path))
+                    {
+                        Thread.Sleep(40);
+                        SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_V);
+                        if (i + 1 < captures.Count)
+                        {
+                            Thread.Sleep(180);
+                        }
+                    }
                 }
             }
         }

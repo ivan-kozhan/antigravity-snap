@@ -171,3 +171,14 @@ public sealed class MarkupHistory
         _redoStack.Clear();
     }
 }
+
+public sealed class SnapArea
+{
+    public Rectangle Bounds { get; set; }
+    public string NoteTag { get; set; } = string.Empty;
+    public string NoteText { get; set; } = string.Empty;
+    public MarkupHistory History { get; } = new();
+    public float DpiScale { get; set; } = 1.0f;
+
+    public bool HasNote => !string.IsNullOrWhiteSpace(NoteText);
+}

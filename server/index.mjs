@@ -26,7 +26,6 @@ const PLUGIN_ROOT = getArg('--plugin-root=', path.resolve(__dirname, '..'));
 const DEFAULT_DATA_DIR = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'Screen Snip');
 const DATA_DIR = getArg('--data-dir=', DEFAULT_DATA_DIR);
 const HOST_KIND = getArg('--host=', process.argv.includes('--generic') ? 'generic' : 'antigravity').toLowerCase();
-const IS_ANTIGRAVITY_HOST = HOST_KIND === 'antigravity';
 const REPLACE_HOTKEY = process.argv.includes('--replace-hotkey');
 const CAPTURES_DIR = path.join(DATA_DIR, 'captures');
 const HOSTS_DIR = path.join(DATA_DIR, 'hosts');
@@ -37,8 +36,6 @@ const ROOT_HOTKEY_EXE = path.join(PLUGIN_ROOT, 'ScreenSnip.exe');
 const HOTKEY_EXE = fs.existsSync(ROOT_HOTKEY_EXE)
   ? ROOT_HOTKEY_EXE
   : path.join(PLUGIN_ROOT, 'bin', 'snip-hotkey.exe');
-const APP_HTML_PATH = path.join(PLUGIN_ROOT, 'ui', 'dist', 'app.html');
-const APP_URI = 'ui://screen-snip/app.html';
 const MAX_CAPTURES = 20;
 
 const HOST_HIDE_PROCESS_MAP = {
@@ -51,8 +48,6 @@ const HOST_HIDE_PROCESS_MAP = {
 };
 
 const DEFAULT_SETTINGS = {
-  autoCaptureOnOpen: true,
-  autoSend: false,
   hideHost: false,
   delayMs: 0,
 };
@@ -127,29 +122,12 @@ function loadSettings() {
     if (!fs.existsSync(SETTINGS_PATH)) return { ...DEFAULT_SETTINGS };
     const raw = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
     return {
-      autoCaptureOnOpen: raw?.autoCaptureOnOpen !== undefined ? Boolean(raw.autoCaptureOnOpen) : true,
-      autoSend: Boolean(raw?.autoSend),
       hideHost: Boolean(raw?.hideHost),
       delayMs: [0, 2000, 4000].includes(Number(raw?.delayMs)) ? Number(raw.delayMs) : 0,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
-}
-
-function saveSettings(partial) {
-  const merged = {
-    ...loadSettings(),
-    ...(partial?.autoCaptureOnOpen !== undefined ? { autoCaptureOnOpen: Boolean(partial.autoCaptureOnOpen) } : {}),
-    ...(partial?.autoSend !== undefined ? { autoSend: Boolean(partial.autoSend) } : {}),
-    ...(partial?.hideHost !== undefined ? { hideHost: Boolean(partial.hideHost) } : {}),
-    ...(partial?.delayMs !== undefined && [0, 2000, 4000].includes(Number(partial.delayMs))
-      ? { delayMs: Number(partial.delayMs) }
-      : {}),
-  };
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(merged, null, 2), 'utf8');
-  return merged;
 }
 
 function loadIndex() {
@@ -205,8 +183,8 @@ function runRegionCapture(delayMs = 0, hideHost = false) {
     }
 
     const safeDelay = Math.max(0, Math.min(10000, Math.round(Number(delayMs) || 0)));
-    const id = `snip_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
-    const outPath = path.join(CAPTURES_DIR, `${id}.png`);
+    const batchId = `snip_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const outPath = path.join(CAPTURES_DIR, `${batchId}.png`);
     const cliArgs = ['--out', outPath, '--delay', String(safeDelay)];
     if (hideHost) {
       const procKeyword = HOST_HIDE_PROCESS_MAP[HOST_KIND];
@@ -254,32 +232,54 @@ function runRegionCapture(delayMs = 0, hideHost = false) {
         return;
       }
 
-      const finalPath = parsed?.path || outPath;
-      if (!fs.existsSync(finalPath)) {
+      const rawCaptures = Array.isArray(parsed?.captures) && parsed.captures.length > 0
+        ? parsed.captures
+        : [{
+            path: parsed?.path || outPath,
+            width: parsed?.width,
+            height: parsed?.height,
+            tag: parsed?.tag,
+            note: parsed?.note,
+          }];
+
+      const nowIso = new Date().toISOString();
+      const clipboard = parsed?.clipboard ?? true;
+      const captured = [];
+
+      for (let i = 0; i < rawCaptures.length; i++) {
+        const entry = rawCaptures[i];
+        const finalPath = entry?.path;
+        if (!finalPath || !fs.existsSync(finalPath)) continue;
+
+        const buf = fs.readFileSync(finalPath);
+        const dims = readPngDimensions(buf);
+        const note = typeof entry?.note === 'string' && entry.note.trim() ? entry.note.trim() : undefined;
+        const tag = typeof entry?.tag === 'string' && entry.tag.trim() ? entry.tag.trim() : undefined;
+        const id = rawCaptures.length === 1 ? batchId : `${batchId}_${i + 1}`;
+        const item = {
+          id,
+          path: finalPath,
+          width: entry?.width || dims.width,
+          height: entry?.height || dims.height,
+          clipboard,
+          ...(tag ? { tag } : {}),
+          ...(note ? { note } : {}),
+          createdAt: nowIso,
+        };
+        captured.push({ item, base64: buf.toString('base64') });
+      }
+
+      if (captured.length === 0) {
         resolve({ status: 'cancelled' });
         return;
       }
 
-      const buf = fs.readFileSync(finalPath);
-      const dims = readPngDimensions(buf);
-      const note = typeof parsed?.note === 'string' && parsed.note.trim() ? parsed.note.trim() : undefined;
-      const item = {
-        id,
-        path: finalPath,
-        width: parsed?.width || dims.width,
-        height: parsed?.height || dims.height,
-        clipboard: parsed?.clipboard ?? true,
-        ...(note ? { note } : {}),
-        createdAt: new Date().toISOString(),
-      };
-
       const existing = loadIndex();
-      pruneCaptures([item, ...existing]);
+      pruneCaptures([...captured.map((c) => c.item).reverse(), ...existing]);
 
       resolve({
         status: 'ok',
-        item,
-        base64: buf.toString('base64'),
+        captures: captured,
       });
     });
   });
@@ -301,25 +301,12 @@ const server = new Server(
 server.setRequestHandler(ListResourcesRequestSchema, async () => {
   const captures = loadIndex();
   return {
-    resources: [
-      {
-        uri: APP_URI,
-        name: 'Screen Snip Panel',
-        description: 'Screen Snip side-panel UI',
-        mimeType: 'text/html;profile=mcp-app',
-        _meta: {
-          ui: {
-            prefersBorder: false,
-          },
-        },
-      },
-      ...captures.slice(0, 10).map((c) => ({
-        uri: `snip://captures/${c.id}`,
-        name: `Screen Snip ${c.width}×${c.height} (${c.id})`,
-        description: `Region screenshot, ${c.width}×${c.height}`,
-        mimeType: 'image/png',
-      })),
-    ],
+    resources: captures.slice(0, 10).map((c) => ({
+      uri: `snip://captures/${c.id}`,
+      name: `Screen Snip ${c.width}×${c.height} (${c.id})`,
+      description: `Region screenshot, ${c.width}×${c.height}`,
+      mimeType: 'image/png',
+    })),
   };
 });
 
@@ -338,24 +325,6 @@ server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
 
 server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
   const { uri } = request.params;
-
-  if (uri === APP_URI) {
-    const html = fs.readFileSync(APP_HTML_PATH, 'utf8');
-    return {
-      contents: [
-        {
-          uri: APP_URI,
-          mimeType: 'text/html;profile=mcp-app',
-          text: html,
-          _meta: {
-            ui: {
-              prefersBorder: false,
-            },
-          },
-        },
-      ],
-    };
-  }
 
   if (uri.startsWith('snip://captures/')) {
     const id = uri.slice('snip://captures/'.length);
@@ -378,168 +347,42 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
 });
 
 server.setRequestHandler(ListToolsRequestSchema, async () => {
-  const universalTools = [
-    {
-      name: 'snip_region',
-      title: 'Capture Screen Region',
-      description: 'Immediately (or after a delay) opens the Windows region capture overlay. Once the user drags to select a region, returns the captured image directly.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          delayMs: {
-            type: 'number',
-            description: 'Milliseconds to wait before capturing (0–10000, default 0). Set to 2000 or 3000 if the user needs to switch windows first.',
-            minimum: 0,
-            maximum: 10000,
-          },
-          hideHost: {
-            type: 'boolean',
-            description: 'Whether to temporarily hide the current AI main window before capturing and restore it afterwards (defaults to saved setting).',
-          },
-        },
-        additionalProperties: false,
-      },
-    },
-    {
-      name: 'get_screenshot',
-      title: 'Get Captured Screenshot',
-      description: 'Read a recently captured screenshot (returns the actual image). Omit id to return the latest screenshot.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          id: {
-            type: 'string',
-            description: 'Screenshot ID (e.g. snip_...). Omit to return the latest screenshot.',
-          },
-        },
-        additionalProperties: false,
-      },
-    },
-  ];
-
-  if (!IS_ANTIGRAVITY_HOST) {
-    return { tools: universalTools };
-  }
-
   return {
     tools: [
       {
-        name: 'open_snip_panel',
-        title: 'Screen Snip',
-        description: 'Open the Screen Snip UI in the right side panel so the user can capture a screen region and send it to the current chat.',
-        inputSchema: {
-          type: 'object',
-          properties: {},
-          additionalProperties: false,
-        },
-        _meta: {
-          ui: {
-            resourceUri: APP_URI,
-          },
-          'com.google.antigravity/ui': {
-            entrypoints: [
-              {
-                type: 'aux_pane',
-                title: 'Screen Snip',
-              },
-            ],
-          },
-        },
-      },
-      ...universalTools,
-      {
-        name: 'app_capture_region',
-        title: 'App: Capture Region',
-        description: 'Panel internal tool: open the region capture overlay and return preview image and metadata.',
+        name: 'snip_region',
+        title: 'Capture Screen Region',
+        description: 'Immediately (or after a delay) opens the Windows region capture overlay. The user can select one or more regions (up to 10) and confirm to return all captured images directly.',
         inputSchema: {
           type: 'object',
           properties: {
             delayMs: {
               type: 'number',
+              description: 'Milliseconds to wait before capturing (0–10000, default 0). Set to 2000 or 3000 if the user needs to switch windows first.',
               minimum: 0,
               maximum: 10000,
             },
             hideHost: {
               type: 'boolean',
+              description: 'Whether to temporarily hide the current AI main window before capturing and restore it afterwards (defaults to saved setting).',
             },
           },
           additionalProperties: false,
         },
-        _meta: {
-          ui: {
-            visibility: ['app'],
-          },
-        },
       },
       {
-        name: 'app_save_settings',
-        title: 'App: Save Panel Settings',
-        description: 'Panel internal tool: persist auto-capture on open, auto-send, hide host window, and default delay settings.',
+        name: 'get_screenshot',
+        title: 'Get Captured Screenshot',
+        description: 'Read a recently captured screenshot (returns the actual image). Omit id to return the latest screenshot.',
         inputSchema: {
           type: 'object',
           properties: {
-            autoCaptureOnOpen: { type: 'boolean' },
-            autoSend: { type: 'boolean' },
-            hideHost: { type: 'boolean' },
-            delayMs: { type: 'number' },
+            id: {
+              type: 'string',
+              description: 'Screenshot ID (e.g. snip_...). Omit to return the latest screenshot.',
+            },
           },
           additionalProperties: false,
-        },
-        _meta: {
-          ui: {
-            visibility: ['app'],
-          },
-        },
-      },
-      {
-        name: 'app_list_captures',
-        title: 'App: List Captures',
-        description: 'Panel internal tool: return the list of recent screenshots.',
-        inputSchema: {
-          type: 'object',
-          properties: {},
-          additionalProperties: false,
-        },
-        _meta: {
-          ui: {
-            visibility: ['app'],
-          },
-        },
-      },
-      {
-        name: 'app_get_capture',
-        title: 'App: Get Capture Preview',
-        description: 'Panel internal tool: return the Data URL for a specific screenshot.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            id: { type: 'string' },
-          },
-          required: ['id'],
-          additionalProperties: false,
-        },
-        _meta: {
-          ui: {
-            visibility: ['app'],
-          },
-        },
-      },
-      {
-        name: 'app_delete_capture',
-        title: 'App: Delete Capture',
-        description: 'Panel internal tool: delete a saved screenshot from history.',
-        inputSchema: {
-          type: 'object',
-          properties: {
-            id: { type: 'string' },
-          },
-          required: ['id'],
-          additionalProperties: false,
-        },
-        _meta: {
-          ui: {
-            visibility: ['app'],
-          },
         },
       },
     ],
@@ -548,31 +391,6 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args = {} } = request.params;
-
-  if (name === 'open_snip_panel') {
-    const captures = loadIndex();
-    const settings = loadSettings();
-    return {
-      content: [
-        {
-          type: 'text',
-          text: `Opened Screen Snip panel (${captures.length} recent screenshot${captures.length === 1 ? '' : 's'} saved). Click "Capture Region" in the panel to select any screen area.`,
-        },
-      ],
-      structuredContent: {
-        launchNonce: `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
-        settings,
-        captures: captures.map(({ id, width, height, createdAt, clipboard, note }) => ({
-          id,
-          width,
-          height,
-          createdAt,
-          clipboard,
-          ...(note ? { note } : {}),
-        })),
-      },
-    };
-  }
 
   if (name === 'snip_region') {
     const settings = loadSettings();
@@ -585,28 +403,59 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       };
     }
 
-    const { item, base64 } = result;
-    const noteSuffix = item.note ? `\nUser note: ${item.note}` : '';
-    return {
-      content: [
-        {
-          type: 'text',
-          text: `Region capture complete (ID: ${item.id}, size: ${item.width}×${item.height}${item.clipboard ? ', copied to clipboard' : ''}).${noteSuffix}`,
-        },
-        {
+    const { captures } = result;
+    const first = captures[0].item;
+    const content = [];
+
+    if (captures.length === 1) {
+      const noteSuffix = first.note ? `\nUser note: ${first.note}` : '';
+      content.push({
+        type: 'text',
+        text: `Region capture complete (ID: ${first.id}, size: ${first.width}×${first.height}${first.clipboard ? ', copied to clipboard' : ''}).${noteSuffix}`,
+      });
+      content.push({
+        type: 'image',
+        data: captures[0].base64,
+        mimeType: 'image/png',
+      });
+    } else {
+      const lines = captures.map(({ item }, idx) => {
+        const tagPart = item.tag ? ` [${item.tag}]` : '';
+        const notePart = item.note ? ` — ${item.note}` : '';
+        return `${idx + 1}. ID: ${item.id}${tagPart} (${item.width}×${item.height})${notePart}`;
+      });
+      content.push({
+        type: 'text',
+        text: `Multi-region capture complete (${captures.length} areas${first.clipboard ? ', copied to clipboard' : ''}):\n${lines.join('\n')}`,
+      });
+      for (const { base64 } of captures) {
+        content.push({
           type: 'image',
           data: base64,
           mimeType: 'image/png',
-        },
-      ],
+        });
+      }
+    }
+
+    return {
+      content,
       structuredContent: {
         status: 'ok',
-        id: item.id,
-        width: item.width,
-        height: item.height,
-        createdAt: item.createdAt,
-        clipboard: item.clipboard,
-        ...(item.note ? { note: item.note } : {}),
+        id: first.id,
+        width: first.width,
+        height: first.height,
+        createdAt: first.createdAt,
+        clipboard: first.clipboard,
+        ...(first.note ? { note: first.note } : {}),
+        captures: captures.map(({ item }) => ({
+          id: item.id,
+          width: item.width,
+          height: item.height,
+          createdAt: item.createdAt,
+          clipboard: item.clipboard,
+          ...(item.tag ? { tag: item.tag } : {}),
+          ...(item.note ? { note: item.note } : {}),
+        })),
       },
     };
   }
@@ -642,122 +491,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           mimeType: 'image/png',
         },
       ],
-    };
-  }
-
-  if (name === 'app_capture_region') {
-    const settings = loadSettings();
-    const hideHost = args?.hideHost !== undefined ? Boolean(args.hideHost) : settings.hideHost;
-    const result = await runRegionCapture(args?.delayMs ?? settings.delayMs, hideHost);
-    if (result.status === 'cancelled') {
-      return {
-        content: [{ type: 'text', text: 'cancelled' }],
-        structuredContent: { status: 'cancelled' },
-      };
-    }
-    const { item, base64 } = result;
-    const captures = loadIndex();
-    return {
-      content: [{ type: 'text', text: `captured ${item.id}` }],
-      structuredContent: {
-        status: 'ok',
-        capture: {
-          id: item.id,
-          width: item.width,
-          height: item.height,
-          createdAt: item.createdAt,
-          clipboard: item.clipboard,
-          ...(item.note ? { note: item.note } : {}),
-          dataUrl: `data:image/png;base64,${base64}`,
-        },
-        captures: captures.map(({ id, width, height, createdAt, clipboard, note }) => ({
-          id,
-          width,
-          height,
-          createdAt,
-          clipboard,
-          ...(note ? { note } : {}),
-        })),
-      },
-    };
-  }
-
-  if (name === 'app_save_settings') {
-    const settings = saveSettings(args);
-    return {
-      content: [{ type: 'text', text: 'settings_saved' }],
-      structuredContent: { settings },
-    };
-  }
-
-  if (name === 'app_list_captures') {
-    const captures = loadIndex();
-    const settings = loadSettings();
-    return {
-      content: [{ type: 'text', text: `count=${captures.length}` }],
-      structuredContent: {
-        settings,
-        captures: captures.map(({ id, width, height, createdAt, clipboard, note }) => ({
-          id,
-          width,
-          height,
-          createdAt,
-          clipboard,
-          ...(note ? { note } : {}),
-        })),
-      },
-    };
-  }
-
-  if (name === 'app_get_capture') {
-    const item = loadIndex().find((c) => c.id === args?.id);
-    if (!item) {
-      return {
-        isError: true,
-        content: [{ type: 'text', text: 'not_found' }],
-      };
-    }
-    const base64 = readCaptureBase64(item);
-    return {
-      content: [{ type: 'text', text: `loaded ${item.id}` }],
-      structuredContent: {
-        capture: {
-          id: item.id,
-          width: item.width,
-          height: item.height,
-          createdAt: item.createdAt,
-          clipboard: item.clipboard,
-          ...(item.note ? { note: item.note } : {}),
-          dataUrl: `data:image/png;base64,${base64}`,
-        },
-      },
-    };
-  }
-
-  if (name === 'app_delete_capture') {
-    const captures = loadIndex();
-    const target = captures.find((c) => c.id === args?.id);
-    const remaining = captures.filter((c) => c.id !== args?.id);
-    if (target && target.path && fs.existsSync(target.path)) {
-      try {
-        fs.unlinkSync(target.path);
-      } catch {
-        // ignore
-      }
-    }
-    saveIndex(remaining);
-    return {
-      content: [{ type: 'text', text: `deleted ${args?.id}` }],
-      structuredContent: {
-        captures: remaining.map(({ id, width, height, createdAt, clipboard, note }) => ({
-          id,
-          width,
-          height,
-          createdAt,
-          clipboard,
-          ...(note ? { note } : {}),
-        })),
-      },
     };
   }
 

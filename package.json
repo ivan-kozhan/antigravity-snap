@@ -3,11 +3,7 @@
   "version": "1.2.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "build:ui": "node ui/build.mjs"
-  },
   "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "devDependencies": {

@@ -10,7 +10,6 @@ using ScreenSnip.Core;
 using DrawingColor = System.Drawing.Color;
 using DrawingPoint = System.Drawing.Point;
 using Screen = System.Windows.Forms.Screen;
-using WpfBrushes = System.Windows.Media.Brushes;
 using WpfColor = System.Windows.Media.Color;
 using WpfCursors = System.Windows.Input.Cursors;
 using WpfKey = System.Windows.Input.Key;
@@ -41,14 +40,15 @@ public partial class SnipOverlayWindow : Window
     }
 
     private const int MinSelectionSize = 16;
+    private const int MaxSnapAreas = 10;
 
     private readonly Bitmap _screenBmp;
     private readonly Rectangle _virtualBounds;
     private readonly Rectangle _primaryRelative;
-    private readonly MarkupHistory _history = new();
-    private readonly string _noteTag = ChatPasteHelper.GenerateNoteTag();
+    private readonly List<SnapArea> _areas = [];
 
     private OverlayState _state = OverlayState.Selecting;
+    private int _activeAreaIndex = -1;
     private bool _isDraggingSelection;
     private bool _selectionDragged;
     private DrawingPoint _selStart;
@@ -70,12 +70,13 @@ public partial class SnipOverlayWindow : Window
     private WpfTextBox? _textBox;
     private DrawingPoint _textOrigin;
     private float _textFontPixels = 20f;
-    private float _currentDpiScale = 1.0f;
     private bool _isNoteOpen;
+    private bool _hoverDeleteButton;
 
-    public Rectangle SelectedRect { get; private set; } = Rectangle.Empty;
+    private SnapArea? ActiveArea => _activeAreaIndex >= 0 && _activeAreaIndex < _areas.Count ? _areas[_activeAreaIndex] : null;
+
+    public IReadOnlyList<SnapArea> CapturedAreas => _areas.AsReadOnly();
     public bool Captured { get; private set; }
-    public string ChatNote => ChatPasteHelper.FormatNoteWithTag(Toolbar.NoteText, _noteTag) ?? string.Empty;
 
     public SnipOverlayWindow(Bitmap screenBmp, Rectangle virtualBounds)
     {
@@ -114,7 +115,15 @@ public partial class SnipOverlayWindow : Window
         Toolbar.NoteToggled += ToggleNoteBar;
         Toolbar.NoteConfirmRequested += ConfirmCapture;
         Toolbar.NoteEscapeRequested += CollapseNoteBar;
-        Toolbar.NoteTextChanged += UpdateToolbarStateAndPosition;
+        Toolbar.NoteTextChanged += () =>
+        {
+            if (ActiveArea != null)
+            {
+                ActiveArea.NoteText = Toolbar.NoteText;
+            }
+            UpdateToolbarStateAndPosition();
+            RedrawOverlay();
+        };
         Toolbar.CancelClicked += CancelCapture;
         Toolbar.ConfirmClicked += ConfirmCapture;
 
@@ -145,9 +154,9 @@ public partial class SnipOverlayWindow : Window
         }
     }
 
-    public Bitmap CreateExportBitmap()
+    public Bitmap CreateExportBitmap(SnapArea area)
     {
-        return MarkupRenderer.RenderExport(_screenBmp, SelectedRect, _history.Items, _noteTag, _currentDpiScale);
+        return MarkupRenderer.RenderExport(_screenBmp, area.Bounds, area.History.Items, area.NoteTag, area.DpiScale);
     }
 
     private double ToDipX => RootGrid.ActualWidth > 0 ? RootGrid.ActualWidth / _screenBmp.Width : 1.0;
@@ -162,16 +171,24 @@ public partial class SnipOverlayWindow : Window
         return new DrawingPoint(x, y);
     }
 
+    private float ComputeDpiScaleForRect(Rectangle rect)
+    {
+        var anchor = new DrawingPoint(
+            Math.Max(rect.Left, rect.Right - 1) + _virtualBounds.Left,
+            Math.Max(rect.Top, rect.Bottom - 1) + _virtualBounds.Top);
+        return NativeMethods.GetDpiScaleForPoint(anchor.X, anchor.Y);
+    }
+
     private void RedrawOverlay()
     {
         OverlayRenderer.IsEditing = _state == OverlayState.Editing;
         OverlayRenderer.IsDraggingSelection = _isDraggingSelection;
-        OverlayRenderer.ActiveSelection = _state == OverlayState.Editing ? SelectedRect : GetSelectingRectangle();
-        OverlayRenderer.ShowResizeHandles = _activeTool == MarkupTool.None;
-        OverlayRenderer.Items = _history.Items;
+        OverlayRenderer.DraggingSelection = _isDraggingSelection ? GetSelectingRectangle() : Rectangle.Empty;
+        OverlayRenderer.Areas = _areas;
+        OverlayRenderer.ActiveAreaIndex = _activeAreaIndex;
+        OverlayRenderer.ShowResizeHandles = _activeTool == MarkupTool.None && !_isDraggingSelection;
         OverlayRenderer.ActiveDraft = _activeDraft;
-        OverlayRenderer.NoteTag = _noteTag;
-        OverlayRenderer.DpiScale = _currentDpiScale;
+        OverlayRenderer.HoverDeleteButton = _hoverDeleteButton;
         OverlayRenderer.InvalidateVisual();
     }
 
@@ -190,7 +207,7 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        if (_state != OverlayState.Editing) return;
+        if (_state != OverlayState.Editing || ActiveArea == null) return;
 
         ModifierKeys mods = Keyboard.Modifiers;
         bool ctrl = (mods & ModifierKeys.Control) != 0;
@@ -226,6 +243,13 @@ public partial class SnipOverlayWindow : Window
             {
                 e.Handled = true;
                 ConfirmCapture();
+                return;
+            }
+
+            if (e.Key is WpfKey.Delete or WpfKey.Back)
+            {
+                e.Handled = true;
+                DeleteActiveArea();
                 return;
             }
 
@@ -272,7 +296,8 @@ public partial class SnipOverlayWindow : Window
 
     private void OnCanvasMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        DrawingPoint pt = ToPhysical(e.GetPosition(RootGrid));
+        WpfPoint dipPt = e.GetPosition(RootGrid);
+        DrawingPoint pt = ToPhysical(dipPt);
 
         if (_state == OverlayState.Selecting)
         {
@@ -298,37 +323,73 @@ public partial class SnipOverlayWindow : Window
             Focus();
         }
 
-        // Selection mode (resize handles, move, double-click confirm)
+        // Check active area's inline delete button first
+        if (!OverlayRenderer.ActiveDeleteButtonRectDip.IsEmpty &&
+            OverlayRenderer.ActiveDeleteButtonRectDip.Contains(dipPt))
+        {
+            DeleteActiveArea();
+            return;
+        }
+
+        // Selection mode (resize handles, move/select, double-click confirm for single area, drag empty space for new area)
         if (_activeTool == MarkupTool.None)
         {
-            ResizeHandle handle = HitTestResizeHandle(pt);
-            if (handle != ResizeHandle.None)
+            if (ActiveArea != null)
             {
-                _activeHandle = handle;
-                _moveOrigin = pt;
-                _rectAtDragStart = SelectedRect;
-                RootGrid.CaptureMouse();
-                return;
+                ResizeHandle handle = HitTestResizeHandle(pt, ActiveArea);
+                if (handle != ResizeHandle.None)
+                {
+                    _activeHandle = handle;
+                    _moveOrigin = pt;
+                    _rectAtDragStart = ActiveArea.Bounds;
+                    RootGrid.CaptureMouse();
+                    return;
+                }
             }
 
-            if (SelectedRect.Contains(pt))
+            int hitIndex = HitTestAreaIndex(pt);
+            if (hitIndex >= 0)
             {
-                if (e.ClickCount >= 2)
+                bool wasAlreadyActive = hitIndex == _activeAreaIndex;
+                if (!wasAlreadyActive)
+                {
+                    SelectArea(hitIndex);
+                }
+
+                if (wasAlreadyActive && e.ClickCount >= 2 && _areas.Count == 1)
                 {
                     ConfirmCapture();
                     return;
                 }
+
                 _isMovingSelection = true;
                 _moveOrigin = pt;
-                _rectAtDragStart = SelectedRect;
+                _rectAtDragStart = ActiveArea!.Bounds;
                 RootGrid.CaptureMouse();
                 return;
+            }
+
+            // Dragging on dimmed empty space creates a new snap area (up to MaxSnapAreas)
+            if (_areas.Count < MaxSnapAreas)
+            {
+                _isDraggingSelection = true;
+                _selectionDragged = false;
+                _selStart = pt;
+                _selCurrent = pt;
+                RootGrid.CaptureMouse();
+                RedrawOverlay();
             }
             return;
         }
 
-        // Drawing mode: start inside SelectedRect
-        if (!SelectedRect.Contains(pt)) return;
+        // Drawing mode: allow starting inside any area (auto-activates that area)
+        int drawAreaIndex = HitTestAreaIndex(pt);
+        if (drawAreaIndex < 0) return;
+
+        if (drawAreaIndex != _activeAreaIndex)
+        {
+            SelectArea(drawAreaIndex);
+        }
 
         if (_activeTool == MarkupTool.Text)
         {
@@ -342,37 +403,42 @@ public partial class SnipOverlayWindow : Window
 
     private void OnCanvasMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        DrawingPoint pt = ToPhysical(e.GetPosition(RootGrid));
+        WpfPoint dipPt = e.GetPosition(RootGrid);
+        DrawingPoint pt = ToPhysical(dipPt);
 
-        if (_state == OverlayState.Selecting)
+        if (_isDraggingSelection)
         {
-            if (_isDraggingSelection)
+            _selCurrent = pt;
+            if (Math.Abs(pt.X - _selStart.X) >= 5 || Math.Abs(pt.Y - _selStart.Y) >= 5)
             {
-                _selCurrent = pt;
-                if (Math.Abs(pt.X - _selStart.X) >= 5 || Math.Abs(pt.Y - _selStart.Y) >= 5)
-                {
-                    _selectionDragged = true;
-                }
-                RedrawOverlay();
+                _selectionDragged = true;
             }
+            RedrawOverlay();
             return;
         }
 
-        if (_activeHandle != ResizeHandle.None)
+        if (_state == OverlayState.Selecting)
         {
-            SelectedRect = ComputeResizedRect(_rectAtDragStart, _activeHandle, pt.X - _moveOrigin.X, pt.Y - _moveOrigin.Y);
+            return;
+        }
+
+        if (_activeHandle != ResizeHandle.None && ActiveArea != null)
+        {
+            ActiveArea.Bounds = ComputeResizedRect(_rectAtDragStart, _activeHandle, pt.X - _moveOrigin.X, pt.Y - _moveOrigin.Y);
+            ActiveArea.DpiScale = ComputeDpiScaleForRect(ActiveArea.Bounds);
             UpdateToolbarStateAndPosition();
             RedrawOverlay();
             return;
         }
 
-        if (_isMovingSelection)
+        if (_isMovingSelection && ActiveArea != null)
         {
             int dx = pt.X - _moveOrigin.X;
             int dy = pt.Y - _moveOrigin.Y;
             int nx = Math.Clamp(_rectAtDragStart.X + dx, 0, _screenBmp.Width - _rectAtDragStart.Width);
             int ny = Math.Clamp(_rectAtDragStart.Y + dy, 0, _screenBmp.Height - _rectAtDragStart.Height);
-            SelectedRect = new Rectangle(nx, ny, _rectAtDragStart.Width, _rectAtDragStart.Height);
+            ActiveArea.Bounds = new Rectangle(nx, ny, _rectAtDragStart.Width, _rectAtDragStart.Height);
+            ActiveArea.DpiScale = ComputeDpiScaleForRect(ActiveArea.Bounds);
             UpdateToolbarStateAndPosition();
             RedrawOverlay();
             return;
@@ -385,7 +451,15 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        UpdateCursorForPoint(pt);
+        bool hoverDel = !OverlayRenderer.ActiveDeleteButtonRectDip.IsEmpty &&
+                        OverlayRenderer.ActiveDeleteButtonRectDip.Contains(dipPt);
+        if (hoverDel != _hoverDeleteButton)
+        {
+            _hoverDeleteButton = hoverDel;
+            RedrawOverlay();
+        }
+
+        UpdateCursorForPoint(pt, dipPt);
     }
 
     private void OnCanvasMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -395,25 +469,42 @@ public partial class SnipOverlayWindow : Window
             RootGrid.ReleaseMouseCapture();
         }
 
-        DrawingPoint pt = ToPhysical(e.GetPosition(RootGrid));
+        WpfPoint dipPt = e.GetPosition(RootGrid);
+        DrawingPoint pt = ToPhysical(dipPt);
 
-        if (_state == OverlayState.Selecting && _isDraggingSelection)
+        if (_isDraggingSelection)
         {
             _isDraggingSelection = false;
             _selCurrent = pt;
             Rectangle rect = GetSelectingRectangle();
-            if (!_selectionDragged && rect.Width < 5 && rect.Height < 5)
+
+            // Click-for-fullscreen only applies when 0 areas exist
+            if (_state == OverlayState.Selecting && !_selectionDragged && rect.Width < 5 && rect.Height < 5)
             {
                 rect = GetScreenBoundsAt(pt);
             }
-            if (rect.Width >= 5 && rect.Height >= 5)
+
+            bool validDrag = _state == OverlayState.Selecting
+                ? rect.Width >= 5 && rect.Height >= 5
+                : _selectionDragged && rect.Width >= 5 && rect.Height >= 5;
+
+            if (validDrag && _areas.Count < MaxSnapAreas)
             {
-                SelectedRect = rect;
+                var area = new SnapArea
+                {
+                    Bounds = rect,
+                    NoteTag = ChatPasteHelper.GenerateUniqueNoteTag(_areas.Select(a => a.NoteTag)),
+                    DpiScale = ComputeDpiScaleForRect(rect)
+                };
+                _areas.Add(area);
+                _activeAreaIndex = _areas.Count - 1;
                 _state = OverlayState.Editing;
                 _activeTool = MarkupTool.None;
+                _isNoteOpen = false;
+                Toolbar.SetNoteText(string.Empty);
                 Toolbar.Visibility = Visibility.Visible;
                 UpdateToolbarStateAndPosition();
-                UpdateCursorForPoint(pt);
+                UpdateCursorForPoint(pt, dipPt);
             }
             RedrawOverlay();
             return;
@@ -423,7 +514,7 @@ public partial class SnipOverlayWindow : Window
         {
             _activeHandle = ResizeHandle.None;
             UpdateToolbarStateAndPosition();
-            UpdateCursorForPoint(pt);
+            UpdateCursorForPoint(pt, dipPt);
             RedrawOverlay();
             return;
         }
@@ -432,7 +523,7 @@ public partial class SnipOverlayWindow : Window
         {
             _isMovingSelection = false;
             UpdateToolbarStateAndPosition();
-            UpdateCursorForPoint(pt);
+            UpdateCursorForPoint(pt, dipPt);
             RedrawOverlay();
             return;
         }
@@ -443,6 +534,76 @@ public partial class SnipOverlayWindow : Window
             UpdateToolbarStateAndPosition();
             RedrawOverlay();
         }
+    }
+
+    private int HitTestAreaIndex(DrawingPoint pt)
+    {
+        if (_activeAreaIndex >= 0 && _activeAreaIndex < _areas.Count && _areas[_activeAreaIndex].Bounds.Contains(pt))
+        {
+            return _activeAreaIndex;
+        }
+
+        for (int i = _areas.Count - 1; i >= 0; i--)
+        {
+            if (i == _activeAreaIndex) continue;
+            if (_areas[i].Bounds.Contains(pt))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private void SelectArea(int index)
+    {
+        if (index < 0 || index >= _areas.Count) return;
+
+        if (_textBox != null)
+        {
+            CommitTextBox();
+        }
+
+        _activeAreaIndex = index;
+        _hoverDeleteButton = false;
+        Toolbar.SetNoteText(ActiveArea?.NoteText ?? string.Empty);
+        UpdateToolbarStateAndPosition();
+        RedrawOverlay();
+    }
+
+    private void DeleteActiveArea()
+    {
+        if (ActiveArea == null) return;
+
+        CancelTextBox();
+        if (_isDrawing)
+        {
+            _isDrawing = false;
+            _activeDraft = null;
+            if (RootGrid.IsMouseCaptured) RootGrid.ReleaseMouseCapture();
+        }
+
+        _areas.RemoveAt(_activeAreaIndex);
+        _hoverDeleteButton = false;
+
+        if (_areas.Count == 0)
+        {
+            _activeAreaIndex = -1;
+            _state = OverlayState.Selecting;
+            _activeTool = MarkupTool.None;
+            _isNoteOpen = false;
+            Toolbar.SetNoteText(string.Empty);
+            Toolbar.Visibility = Visibility.Collapsed;
+            Cursor = WpfCursors.Cross;
+        }
+        else
+        {
+            _activeAreaIndex = Math.Min(_activeAreaIndex, _areas.Count - 1);
+            Toolbar.SetNoteText(ActiveArea?.NoteText ?? string.Empty);
+            UpdateToolbarStateAndPosition();
+        }
+
+        RedrawOverlay();
     }
 
     private void HandleCancelAction()
@@ -467,27 +628,29 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        // 3. Active drawing stroke -> cancel current stroke
-        if (_isDrawing)
+        // 3. Active drawing stroke or new-area drag -> cancel current stroke/drag
+        if (_isDrawing || _isDraggingSelection)
         {
             _isDrawing = false;
+            _isDraggingSelection = false;
             _activeDraft = null;
             if (RootGrid.IsMouseCaptured) RootGrid.ReleaseMouseCapture();
             RedrawOverlay();
             return;
         }
 
-        // 3. Active drawing tool -> return to Selection mode
+        // 4. Active drawing tool -> return to Selection mode
         if (_activeTool != MarkupTool.None)
         {
             _activeTool = MarkupTool.None;
             UpdateToolbarStateAndPosition();
-            UpdateCursorForPoint(ToPhysical(Mouse.GetPosition(RootGrid)));
+            WpfPoint dipPt = Mouse.GetPosition(RootGrid);
+            UpdateCursorForPoint(ToPhysical(dipPt), dipPt);
             RedrawOverlay();
             return;
         }
 
-        // 4. Selection mode -> cancel capture
+        // 5. Selection mode -> cancel capture
         CancelCapture();
     }
 
@@ -505,7 +668,12 @@ public partial class SnipOverlayWindow : Window
         {
             CommitTextBox();
         }
-        if (SelectedRect.Width < 5 || SelectedRect.Height < 5)
+        if (ActiveArea != null)
+        {
+            ActiveArea.NoteText = Toolbar.NoteText;
+        }
+        _areas.RemoveAll(a => a.Bounds.Width < 5 || a.Bounds.Height < 5);
+        if (_areas.Count == 0)
         {
             CancelCapture();
             return;
@@ -530,7 +698,8 @@ public partial class SnipOverlayWindow : Window
 
         _activeTool = _activeTool == tool ? MarkupTool.None : tool;
         UpdateToolbarStateAndPosition();
-        UpdateCursorForPoint(ToPhysical(Mouse.GetPosition(RootGrid)));
+        WpfPoint dipPt = Mouse.GetPosition(RootGrid);
+        UpdateCursorForPoint(ToPhysical(dipPt), dipPt);
         RedrawOverlay();
     }
 
@@ -565,7 +734,7 @@ public partial class SnipOverlayWindow : Window
 
     private void PerformUndo()
     {
-        if (_history.Undo())
+        if (ActiveArea != null && ActiveArea.History.Undo())
         {
             UpdateToolbarStateAndPosition();
             RedrawOverlay();
@@ -574,7 +743,7 @@ public partial class SnipOverlayWindow : Window
 
     private void PerformRedo()
     {
-        if (_history.Redo())
+        if (ActiveArea != null && ActiveArea.History.Redo())
         {
             UpdateToolbarStateAndPosition();
             RedrawOverlay();
@@ -638,23 +807,23 @@ public partial class SnipOverlayWindow : Window
 
         MarkupItem? item = _activeDraft;
         _activeDraft = null;
-        if (item == null) return;
+        if (item == null || ActiveArea == null) return;
 
         switch (item)
         {
             case ArrowItem arrow:
                 double dx = arrow.End.X - arrow.Start.X;
                 double dy = arrow.End.Y - arrow.Start.Y;
-                if (Math.Sqrt(dx * dx + dy * dy) >= 3.0) _history.Push(arrow);
+                if (Math.Sqrt(dx * dx + dy * dy) >= 3.0) ActiveArea.History.Push(arrow);
                 break;
             case RectItem rect:
-                if (rect.Bounds.Width >= 3 && rect.Bounds.Height >= 3) _history.Push(rect);
+                if (rect.Bounds.Width >= 3 && rect.Bounds.Height >= 3) ActiveArea.History.Push(rect);
                 break;
             case MosaicItem mosaic:
-                if (mosaic.Bounds.Width >= 3 && mosaic.Bounds.Height >= 3) _history.Push(mosaic);
+                if (mosaic.Bounds.Width >= 3 && mosaic.Bounds.Height >= 3) ActiveArea.History.Push(mosaic);
                 break;
             case PenItem pen when pen.Points.Count > 0:
-                _history.Push(pen);
+                ActiveArea.History.Push(pen);
                 break;
         }
     }
@@ -662,14 +831,16 @@ public partial class SnipOverlayWindow : Window
     private void OpenTextBox(DrawingPoint clickPt)
     {
         CancelTextBox();
+        if (ActiveArea == null) return;
 
-        _textFontPixels = MarkupStyle.GetTextFontPixels(_activeSize, _currentDpiScale);
-        int maxW = Math.Max(40, SelectedRect.Right - clickPt.X - 4);
-        int maxH = Math.Max(24, SelectedRect.Bottom - clickPt.Y - 4);
-        int initX = Math.Min(clickPt.X, SelectedRect.Right - Math.Min(maxW, 44));
-        int initY = Math.Min(clickPt.Y, SelectedRect.Bottom - Math.Min(maxH, (int)Math.Ceiling(_textFontPixels * 1.4f)));
-        initX = Math.Max(initX, SelectedRect.Left + 2);
-        initY = Math.Max(initY, SelectedRect.Top + 2);
+        Rectangle bounds = ActiveArea.Bounds;
+        _textFontPixels = MarkupStyle.GetTextFontPixels(_activeSize, ActiveArea.DpiScale);
+        int maxW = Math.Max(40, bounds.Right - clickPt.X - 4);
+        int maxH = Math.Max(24, bounds.Bottom - clickPt.Y - 4);
+        int initX = Math.Min(clickPt.X, bounds.Right - Math.Min(maxW, 44));
+        int initY = Math.Min(clickPt.Y, bounds.Bottom - Math.Min(maxH, (int)Math.Ceiling(_textFontPixels * 1.4f)));
+        initX = Math.Max(initX, bounds.Left + 2);
+        initY = Math.Max(initY, bounds.Top + 2);
 
         _textOrigin = new DrawingPoint(initX, initY);
 
@@ -740,9 +911,9 @@ public partial class SnipOverlayWindow : Window
         OverlayCanvas.Children.Remove(tb);
         Focus();
 
-        if (!string.IsNullOrWhiteSpace(text))
+        if (!string.IsNullOrWhiteSpace(text) && ActiveArea != null)
         {
-            _history.Push(new TextItem
+            ActiveArea.History.Push(new TextItem
             {
                 Origin = _textOrigin,
                 Text = text,
@@ -770,11 +941,12 @@ public partial class SnipOverlayWindow : Window
 
     private void UpdateToolbarStateAndPosition()
     {
-        if (_state != OverlayState.Editing || SelectedRect.IsEmpty) return;
+        if (_state != OverlayState.Editing || ActiveArea == null || ActiveArea.Bounds.IsEmpty) return;
 
+        Rectangle selRect = ActiveArea.Bounds;
         var screenAnchor = new DrawingPoint(
-            Math.Max(SelectedRect.Left, SelectedRect.Right - 1) + _virtualBounds.Left,
-            Math.Max(SelectedRect.Top, SelectedRect.Bottom - 1) + _virtualBounds.Top);
+            Math.Max(selRect.Left, selRect.Right - 1) + _virtualBounds.Left,
+            Math.Max(selRect.Top, selRect.Bottom - 1) + _virtualBounds.Top);
         Screen screen = Screen.FromPoint(screenAnchor);
         Rectangle monBounds = screen.Bounds;
 
@@ -783,17 +955,25 @@ public partial class SnipOverlayWindow : Window
         double monRight = (monBounds.Right - _virtualBounds.Left) * ToDipX;
         double monBottom = (monBounds.Bottom - _virtualBounds.Top) * ToDipY;
 
-        _currentDpiScale = NativeMethods.GetDpiScaleForPoint(screenAnchor.X, screenAnchor.Y);
+        ActiveArea.DpiScale = NativeMethods.GetDpiScaleForPoint(screenAnchor.X, screenAnchor.Y);
 
         // First update state with placedAbove=false to measure exact desired size
-        Toolbar.UpdateState(_activeTool, _activeColor, _activeSize, _history.CanUndo, _history.CanRedo, _isNoteOpen, placedAbove: false);
+        Toolbar.UpdateState(
+            _activeTool,
+            _activeColor,
+            _activeSize,
+            ActiveArea.History.CanUndo,
+            ActiveArea.History.CanRedo,
+            _isNoteOpen,
+            placedAbove: false,
+            areaCount: _areas.Count);
         Toolbar.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         double totalW = Toolbar.DesiredSize.Width;
         double totalH = Toolbar.DesiredSize.Height;
 
-        double selTop = SelectedRect.Top * ToDipY;
-        double selRight = SelectedRect.Right * ToDipX;
-        double selBottom = SelectedRect.Bottom * ToDipY;
+        double selTop = selRect.Top * ToDipY;
+        double selRight = selRect.Right * ToDipX;
+        double selBottom = selRect.Bottom * ToDipY;
 
         const double gap = 8.0;
         const double margin = 4.0;
@@ -819,7 +999,15 @@ public partial class SnipOverlayWindow : Window
 
         if (placedAbove)
         {
-            Toolbar.UpdateState(_activeTool, _activeColor, _activeSize, _history.CanUndo, _history.CanRedo, _isNoteOpen, placedAbove: true);
+            Toolbar.UpdateState(
+                _activeTool,
+                _activeColor,
+                _activeSize,
+                ActiveArea.History.CanUndo,
+                ActiveArea.History.CanRedo,
+                _isNoteOpen,
+                placedAbove: true,
+                areaCount: _areas.Count);
         }
 
         left = Math.Clamp(left, monLeft + margin, Math.Max(monLeft + margin, monRight - totalW - margin));
@@ -829,7 +1017,7 @@ public partial class SnipOverlayWindow : Window
         Canvas.SetTop(Toolbar, top);
     }
 
-    private void UpdateCursorForPoint(DrawingPoint pt)
+    private void UpdateCursorForPoint(DrawingPoint pt, WpfPoint dipPt)
     {
         if (_state == OverlayState.Selecting)
         {
@@ -837,21 +1025,43 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        if (_activeTool == MarkupTool.None)
+        if (!OverlayRenderer.ActiveDeleteButtonRectDip.IsEmpty &&
+            OverlayRenderer.ActiveDeleteButtonRectDip.Contains(dipPt))
         {
-            ResizeHandle handle = HitTestResizeHandle(pt);
-            Cursor = handle switch
-            {
-                ResizeHandle.NW or ResizeHandle.SE => WpfCursors.SizeNWSE,
-                ResizeHandle.NE or ResizeHandle.SW => WpfCursors.SizeNESW,
-                ResizeHandle.N or ResizeHandle.S => WpfCursors.SizeNS,
-                ResizeHandle.E or ResizeHandle.W => WpfCursors.SizeWE,
-                _ => SelectedRect.Contains(pt) ? WpfCursors.SizeAll : WpfCursors.Arrow
-            };
+            Cursor = WpfCursors.Hand;
             return;
         }
 
-        if (SelectedRect.Contains(pt))
+        if (_activeTool == MarkupTool.None)
+        {
+            if (ActiveArea != null)
+            {
+                ResizeHandle handle = HitTestResizeHandle(pt, ActiveArea);
+                if (handle != ResizeHandle.None)
+                {
+                    Cursor = handle switch
+                    {
+                        ResizeHandle.NW or ResizeHandle.SE => WpfCursors.SizeNWSE,
+                        ResizeHandle.NE or ResizeHandle.SW => WpfCursors.SizeNESW,
+                        ResizeHandle.N or ResizeHandle.S => WpfCursors.SizeNS,
+                        ResizeHandle.E or ResizeHandle.W => WpfCursors.SizeWE,
+                        _ => WpfCursors.Arrow
+                    };
+                    return;
+                }
+            }
+
+            if (HitTestAreaIndex(pt) >= 0)
+            {
+                Cursor = WpfCursors.SizeAll;
+                return;
+            }
+
+            Cursor = _areas.Count < MaxSnapAreas ? WpfCursors.Cross : WpfCursors.Arrow;
+            return;
+        }
+
+        if (HitTestAreaIndex(pt) >= 0)
         {
             Cursor = _activeTool == MarkupTool.Text ? WpfCursors.IBeam : WpfCursors.Cross;
         }
@@ -938,9 +1148,8 @@ public partial class SnipOverlayWindow : Window
         return new Rectangle(left, top, right - left, bottom - top);
     }
 
-    private DrawingPoint GetHandleCenter(ResizeHandle handle)
+    private static DrawingPoint GetHandleCenter(Rectangle r, ResizeHandle handle)
     {
-        Rectangle r = SelectedRect;
         int midX = r.Left + r.Width / 2;
         int midY = r.Top + r.Height / 2;
         return handle switch
@@ -957,9 +1166,9 @@ public partial class SnipOverlayWindow : Window
         };
     }
 
-    private ResizeHandle HitTestResizeHandle(DrawingPoint pt)
+    private static ResizeHandle HitTestResizeHandle(DrawingPoint pt, SnapArea area)
     {
-        int hitRadius = (int)Math.Round(7 * _currentDpiScale);
+        int hitRadius = (int)Math.Round(7 * area.DpiScale);
         ResizeHandle[] handles =
         [
             ResizeHandle.NW, ResizeHandle.NE, ResizeHandle.SE, ResizeHandle.SW,
@@ -968,7 +1177,7 @@ public partial class SnipOverlayWindow : Window
 
         foreach (ResizeHandle handle in handles)
         {
-            DrawingPoint c = GetHandleCenter(handle);
+            DrawingPoint c = GetHandleCenter(area.Bounds, handle);
             if (Math.Abs(pt.X - c.X) <= hitRadius && Math.Abs(pt.Y - c.Y) <= hitRadius)
             {
                 return handle;

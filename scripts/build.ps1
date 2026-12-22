@@ -34,7 +34,7 @@ if (-not (Test-Path (Join-Path $repo 'node_modules'))) {
 
 # 3. Prepare output directory
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-New-Item -ItemType Directory -Force -Path "$out\bin", "$out\server", "$out\ui\dist" | Out-Null
+New-Item -ItemType Directory -Force -Path "$out\bin", "$out\server" | Out-Null
 
 # 4. Publish WPF .NET projects
 Step 'publish bin\snip-capture.exe'
@@ -55,20 +55,14 @@ Step 'publish ScreenSnip.exe'
     "-p:DebugType=None"
 if ($LASTEXITCODE -ne 0) { throw 'publish ScreenSnip.exe failed' }
 
-# 5. Build side-panel UI
-Step 'build UI'
-& node ui/build.mjs
-if ($LASTEXITCODE -ne 0) { throw 'UI build failed' }
-Copy-Item "$repo\ui\dist\app.html" "$out\ui\dist\app.html" -Force
-
-# 6. Bundle MCP server into one file (no node_modules needed at runtime)
+# 5. Bundle MCP server into one file (no node_modules needed at runtime)
 Step 'bundle MCP server'
 & node "$repo\node_modules\esbuild\bin\esbuild" "$repo\server\index.mjs" --bundle --platform=node --format=esm --target=node18 `
     "--outfile=$out\server\index.mjs" `
     "--banner:js=import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);"
 if ($LASTEXITCODE -ne 0) { throw 'server bundle failed' }
 
-# 7. Copy static files
+# 6. Copy static files
 Step 'copy files'
 foreach ($f in @('plugin.json', 'mcp_config.json', 'README.md', 'LICENSE')) {
     Copy-Item "$repo\$f" "$out\$f" -Force

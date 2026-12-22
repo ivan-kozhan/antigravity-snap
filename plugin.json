@@ -9,7 +9,6 @@
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Take a region screenshot and analyze it",
-    "Snip a region in 3 seconds so I can switch windows first",
-    "Open the Screen Snip panel"
+    "Snip a region in 3 seconds so I can switch windows first"
   ]
 }

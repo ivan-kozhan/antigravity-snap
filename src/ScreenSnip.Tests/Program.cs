@@ -106,6 +106,25 @@ try
     Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\"}\n") == null, "ParseCaptureNote without note should return null");
     Assert(ChatPasteHelper.ParseCaptureNote("not json\n{\"status\":\"ok\",\"note\":\"hello\"}\n") == "hello", "ParseCaptureNote should parse last JSON line");
 
+    // Multi-capture ChatPasteHelper tests
+    string uniqueTag = ChatPasteHelper.GenerateUniqueNoteTag(["#AAA", "#BBB"]);
+    Assert(uniqueTag != "#AAA" && uniqueTag != "#BBB", "GenerateUniqueNoteTag should avoid collisions");
+
+    Assert(ChatPasteHelper.FormatNotesBlock(["[#A1B] first", null, "  ", "[#C2D] second\r\n"]) == "[#A1B] first\n[#C2D] second",
+        "FormatNotesBlock should join non-empty normalized notes");
+    Assert(ChatPasteHelper.FormatNotesBlock([null, "   "]) == null, "FormatNotesBlock should return null when all empty");
+
+    string multiStdout = "{\"status\":\"ok\",\"path\":\"C:\\\\a_1.png\",\"captures\":[{\"path\":\"C:\\\\a_1.png\",\"width\":100,\"height\":50,\"tag\":\"#A1B\",\"note\":\"[#A1B] top\"},{\"path\":\"C:\\\\a_2.png\",\"width\":200,\"height\":80,\"tag\":\"#C2D\"}]}\n";
+    List<CapturedItem> parsedMulti = ChatPasteHelper.ParseCaptureResults(multiStdout);
+    Assert(parsedMulti.Count == 2, $"Expected 2 captures, got {parsedMulti.Count}");
+    Assert(parsedMulti[0].Path == "C:\\a_1.png" && parsedMulti[0].Width == 100 && parsedMulti[0].Height == 50 && parsedMulti[0].Tag == "#A1B" && parsedMulti[0].Note == "[#A1B] top", "First multi capture mismatch");
+    Assert(parsedMulti[1].Path == "C:\\a_2.png" && parsedMulti[1].Width == 200 && parsedMulti[1].Height == 80 && parsedMulti[1].Tag == "#C2D" && parsedMulti[1].Note == null, "Second multi capture mismatch");
+    Assert(ChatPasteHelper.ParseCaptureNote(multiStdout) == "[#A1B] top", "ParseCaptureNote should read notes from captures[]");
+
+    string singleLegacyStdout = "{\"status\":\"ok\",\"path\":\"C:\\\\single.png\",\"width\":300,\"height\":150,\"note\":\"[#Z9X] solo\"}\n";
+    List<CapturedItem> parsedSingle = ChatPasteHelper.ParseCaptureResults(singleLegacyStdout);
+    Assert(parsedSingle.Count == 1 && parsedSingle[0].Path == "C:\\single.png" && parsedSingle[0].Note == "[#Z9X] solo", "Legacy single-capture fallback mismatch");
+
     Console.WriteLine("ALL INTEGRATION TESTS PASSED");
     return 0;
 }

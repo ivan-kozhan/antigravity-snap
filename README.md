@@ -50,24 +50,13 @@ With **Screen Snip**:
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td width="56%" valign="top" align="center">
-      <img src="docs/screenshots/tray-menu.png" alt="System tray context menu with Multi-AI Paste Target submenu" />
-      <br />
-      <strong>Multi-AI System Tray Targeting</strong>
-      <br />
-      <sub>Auto-detects active/recent AI apps, pins a specific host, or targets any browser tab in standalone mode.</sub>
-    </td>
-    <td width="44%" valign="top" align="center">
-      <img src="docs/screenshots/side-panel.png" width="320" alt="Antigravity Side Panel UI with capture controls, delay selector, preview, and capture history" />
-      <br />
-      <strong>Antigravity Side Panel</strong>
-      <br />
-      <sub>Delay capture (Now / 2s / 4s), hide host window, attach notes, and browse recent captures.</sub>
-    </td>
-  </tr>
-</table>
+<div align="center">
+  <img src="docs/screenshots/tray-menu.png" alt="System tray context menu with Multi-AI Paste Target submenu" />
+  <br />
+  <strong>Multi-AI System Tray Targeting</strong>
+  <br />
+  <sub>Auto-detects active/recent AI apps, pins a specific host, or targets any browser tab in standalone mode.</sub>
+</div>
 
 ---
 
@@ -132,7 +121,8 @@ Download this repository (**Code** → **Download ZIP**), unzip, and run:
 
 | Key / Action | Description |
 | :--- | :--- |
-| Drag on frozen screen | Select capture region (drag handles or interior to resize / move) |
+| Drag on frozen screen | Select capture region (drag on dimmed space to add up to 10 snap areas; click an area to select; drag handles or interior to resize / move) |
+| `Delete` / `Backspace` or `×` | Remove the active snap area |
 | `A` / `1` | Toggle **Arrow** tool (hold `Shift` to snap to 45°) |
 | `R` / `2` | Toggle **Rectangle** tool (hold `Shift` for a square) |
 | `P` / `3` | Toggle **Freehand Pen** tool |

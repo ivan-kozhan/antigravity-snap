@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -6,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
+using ScreenSnip.Capture.Models;
 using ScreenSnip.Capture.Rendering;
 using ScreenSnip.Capture.Windows;
 using ScreenSnip.Core;
@@ -203,7 +205,7 @@ public partial class App : WpfApplication
             var overlay = new SnipOverlayWindow(screenBmp, virtualBounds);
             overlay.ShowDialog();
 
-            if (!overlay.Captured || overlay.SelectedRect.Width < 5 || overlay.SelectedRect.Height < 5)
+            if (!overlay.Captured || overlay.CapturedAreas.Count == 0)
             {
                 WriteStdout("{\"status\":\"cancelled\"}");
                 return 2;
@@ -215,39 +217,111 @@ public partial class App : WpfApplication
                 Directory.CreateDirectory(dir);
             }
 
-            using Bitmap exported = overlay.CreateExportBitmap();
-            exported.Save(outPath, ImageFormat.Png);
+            string baseDir = string.IsNullOrEmpty(dir) ? Path.GetTempPath() : dir;
+            string baseName = Path.GetFileNameWithoutExtension(outPath);
+            string ext = Path.GetExtension(outPath);
+            if (string.IsNullOrEmpty(ext)) ext = ".png";
 
-            bool copied = false;
-            if (copyClipboard)
+            var exportedCaptures = new List<object>();
+            var exportedPaths = new List<string>();
+            var allFormattedNotes = new List<string?>();
+            Bitmap? singleExportedBitmap = null;
+            int firstWidth = 0;
+            int firstHeight = 0;
+
+            try
             {
-                try
+                IReadOnlyList<SnapArea> areas = overlay.CapturedAreas;
+                for (int i = 0; i < areas.Count; i++)
                 {
-                    WpfClipboard.SetImage(MarkupRenderer.CreateBitmapSource(exported));
-                    copied = true;
+                    SnapArea area = areas[i];
+                    string itemPath = areas.Count == 1
+                        ? outPath
+                        : Path.Combine(baseDir, $"{baseName}_{i + 1}{ext}");
+
+                    Bitmap exported = overlay.CreateExportBitmap(area);
+                    try
+                    {
+                        exported.Save(itemPath, ImageFormat.Png);
+                        if (i == 0)
+                        {
+                            firstWidth = exported.Width;
+                            firstHeight = exported.Height;
+                        }
+
+                        string? formattedNote = ChatPasteHelper.FormatNoteWithTag(area.NoteText, area.NoteTag);
+                        allFormattedNotes.Add(formattedNote);
+                        exportedPaths.Add(itemPath);
+                        exportedCaptures.Add(new
+                        {
+                            path = itemPath,
+                            width = exported.Width,
+                            height = exported.Height,
+                            tag = area.NoteTag,
+                            note = formattedNote
+                        });
+
+                        if (areas.Count == 1)
+                        {
+                            singleExportedBitmap = exported;
+                            exported = null!;
+                        }
+                    }
+                    finally
+                    {
+                        exported?.Dispose();
+                    }
                 }
-                catch
+
+                bool copied = false;
+                if (copyClipboard)
                 {
-                    copied = false;
+                    try
+                    {
+                        if (singleExportedBitmap != null)
+                        {
+                            WpfClipboard.SetImage(MarkupRenderer.CreateBitmapSource(singleExportedBitmap));
+                            copied = true;
+                        }
+                        else if (exportedPaths.Count > 1)
+                        {
+                            var files = new StringCollection();
+                            foreach (string p in exportedPaths)
+                            {
+                                files.Add(p);
+                            }
+                            WpfClipboard.SetFileDropList(files);
+                            copied = true;
+                        }
+                    }
+                    catch
+                    {
+                        copied = false;
+                    }
                 }
+
+                string? combinedNote = ChatPasteHelper.FormatNotesBlock(allFormattedNotes);
+                var jsonOptions = new JsonSerializerOptions
+                {
+                    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+                };
+
+                WriteStdout(JsonSerializer.Serialize(new
+                {
+                    status = "ok",
+                    path = exportedPaths[0],
+                    width = firstWidth,
+                    height = firstHeight,
+                    clipboard = copied,
+                    note = combinedNote,
+                    captures = exportedCaptures
+                }, jsonOptions));
+                return 0;
             }
-
-            string? note = string.IsNullOrEmpty(overlay.ChatNote) ? null : overlay.ChatNote;
-            var jsonOptions = new JsonSerializerOptions
+            finally
             {
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-            };
-
-            WriteStdout(JsonSerializer.Serialize(new
-            {
-                status = "ok",
-                path = outPath,
-                width = exported.Width,
-                height = exported.Height,
-                clipboard = copied,
-                note
-            }, jsonOptions));
-            return 0;
+                singleExportedBitmap?.Dispose();
+            }
         }
         catch (Exception ex)
         {

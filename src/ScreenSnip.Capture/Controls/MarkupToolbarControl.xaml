@@ -261,9 +261,23 @@
                         Click="OnCancelClick" />
                 <Button x:Name="BtnConfirm"
                         Style="{StaticResource ConfirmIconButtonStyle}"
-                        Content="&#xE73E;"
+                        Width="Auto"
+                        MinWidth="32"
+                        Padding="6,0"
                         ToolTip="Done (Enter)"
-                        Click="OnConfirmClick" />
+                        Click="OnConfirmClick">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE73E;"
+                                   VerticalAlignment="Center" />
+                        <TextBlock x:Name="ConfirmCountText"
+                                   FontFamily="Segoe UI"
+                                   FontSize="12"
+                                   FontWeight="Bold"
+                                   Margin="4,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Visibility="Collapsed" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Border>
 

@@ -15,6 +15,7 @@ namespace ScreenSnip.Capture.Controls;
 public partial class MarkupToolbarControl : WpfUserControl
 {
     private readonly List<(DrawingColor Color, Border RingBorder, System.Windows.Controls.Button Button)> _swatches = [];
+    private bool _suppressNoteChange;
 
     public event Action<MarkupTool>? ToolToggled;
     public event Action<StrokeSize>? SizeSelected;
@@ -30,6 +31,20 @@ public partial class MarkupToolbarControl : WpfUserControl
 
     public string NoteText => NoteTextBox.Text ?? string.Empty;
     public bool IsNoteFocused => NoteTextBox.IsKeyboardFocused;
+
+    public void SetNoteText(string text)
+    {
+        _suppressNoteChange = true;
+        try
+        {
+            NoteTextBox.Text = text ?? string.Empty;
+            NotePlaceholder.Visibility = string.IsNullOrEmpty(NoteTextBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally
+        {
+            _suppressNoteChange = false;
+        }
+    }
 
     public void FocusNoteInput()
     {
@@ -130,7 +145,8 @@ public partial class MarkupToolbarControl : WpfUserControl
         bool canUndo,
         bool canRedo,
         bool noteOpen,
-        bool placedAbove)
+        bool placedAbove,
+        int areaCount = 1)
     {
         BtnArrow.IsChecked = activeTool == MarkupTool.Arrow;
         BtnRect.IsChecked = activeTool == MarkupTool.Rect;
@@ -140,6 +156,18 @@ public partial class MarkupToolbarControl : WpfUserControl
 
         BtnUndo.IsEnabled = canUndo;
         BtnRedo.IsEnabled = canRedo;
+
+        if (areaCount > 1)
+        {
+            ConfirmCountText.Text = areaCount.ToString();
+            ConfirmCountText.Visibility = Visibility.Visible;
+            BtnConfirm.ToolTip = $"Done — {areaCount} areas (Enter)";
+        }
+        else
+        {
+            ConfirmCountText.Visibility = Visibility.Collapsed;
+            BtnConfirm.ToolTip = "Done (Enter)";
+        }
 
         bool hasNoteText = !string.IsNullOrWhiteSpace(NoteTextBox.Text);
         BtnNote.IsChecked = noteOpen;
@@ -226,6 +254,9 @@ public partial class MarkupToolbarControl : WpfUserControl
     {
         bool empty = string.IsNullOrEmpty(NoteTextBox.Text);
         NotePlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        NoteTextChanged?.Invoke();
+        if (!_suppressNoteChange)
+        {
+            NoteTextChanged?.Invoke();
+        }
     }
 }
