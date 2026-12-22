@@ -5,7 +5,6 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Windows.Automation;
 using System.Windows.Forms;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
@@ -684,59 +683,123 @@ public sealed class TrayHost : IDisposable
         }
     }
 
-    private static void SendCtrlV()
+    private static void PressKey(byte vk, bool keyUp = false, bool extended = false)
     {
-        for (int i = 0; i < 10; i++)
+        byte scan = (byte)NativeMethods.MapVirtualKey(vk, NativeMethods.MAPVK_VK_TO_VSC);
+        uint flags = (extended ? NativeMethods.KEYEVENTF_EXTENDEDKEY : 0u) |
+                     (keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0u);
+        NativeMethods.keybd_event(vk, scan, flags, UIntPtr.Zero);
+    }
+
+    private static void SendKeyCombo(byte modifierVk, byte keyVk, bool extendedKey = false)
+    {
+        PressKey(modifierVk);
+        Thread.Sleep(20);
+        PressKey(keyVk, extended: extendedKey);
+        Thread.Sleep(20);
+        PressKey(keyVk, keyUp: true, extended: extendedKey);
+        Thread.Sleep(20);
+        PressKey(modifierVk, keyUp: true);
+    }
+
+    private static void SendSingleKey(byte keyVk, bool extended = false)
+    {
+        PressKey(keyVk, extended: extended);
+        Thread.Sleep(20);
+        PressKey(keyVk, keyUp: true, extended: extended);
+    }
+
+    private static void WaitForKeysReleased()
+    {
+        for (int i = 0; i < 12; i++)
         {
-            if ((NativeMethods.GetAsyncKeyState(NativeMethods.VK_MENU) & 0x8000) == 0) break;
+            bool anyDown =
+                (NativeMethods.GetAsyncKeyState(NativeMethods.VK_MENU) & 0x8000) != 0 ||
+                (NativeMethods.GetAsyncKeyState(NativeMethods.VK_CONTROL) & 0x8000) != 0 ||
+                (NativeMethods.GetAsyncKeyState(NativeMethods.VK_SHIFT) & 0x8000) != 0 ||
+                (NativeMethods.GetAsyncKeyState(NativeMethods.VK_RETURN) & 0x8000) != 0;
+            if (!anyDown) break;
             Thread.Sleep(25);
         }
+    }
 
-        NativeMethods.keybd_event(NativeMethods.VK_CONTROL, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(20);
-        NativeMethods.keybd_event(NativeMethods.VK_V, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(20);
-        NativeMethods.keybd_event(NativeMethods.VK_V, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
-        Thread.Sleep(20);
-        NativeMethods.keybd_event(NativeMethods.VK_CONTROL, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
+    private static void SendCtrlV()
+    {
+        WaitForKeysReleased();
+        SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_V);
     }
 
     private static void SendShiftEnter()
     {
-        NativeMethods.keybd_event(NativeMethods.VK_SHIFT, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(20);
-        NativeMethods.keybd_event(NativeMethods.VK_RETURN, 0, 0, UIntPtr.Zero);
-        Thread.Sleep(20);
-        NativeMethods.keybd_event(NativeMethods.VK_RETURN, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
-        Thread.Sleep(20);
-        NativeMethods.keybd_event(NativeMethods.VK_SHIFT, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
+        SendKeyCombo(NativeMethods.VK_SHIFT, NativeMethods.VK_RETURN);
     }
 
-    private static string? TryReadFocusedInputText()
+    private static bool TryClearClipboard()
     {
-        try
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            AutomationElement? focused = AutomationElement.FocusedElement;
-            if (focused == null) return null;
-
-            if (focused.TryGetCurrentPattern(TextPattern.Pattern, out object? textPatternObj) &&
-                textPatternObj is TextPattern textPattern)
+            try
             {
-                return textPattern.DocumentRange.GetText(-1);
+                System.Windows.Clipboard.Clear();
+                return true;
             }
-
-            if (focused.TryGetCurrentPattern(ValuePattern.Pattern, out object? valuePatternObj) &&
-                valuePatternObj is ValuePattern valuePattern)
+            catch
             {
-                return valuePattern.Current.Value;
+                Thread.Sleep(30);
             }
         }
-        catch
-        {
-            // Target app may not expose UI Automation or may be busy
-        }
+        return false;
+    }
 
+    private static string? TryGetClipboardText()
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                return System.Windows.Clipboard.ContainsText()
+                    ? System.Windows.Clipboard.GetText()
+                    : string.Empty;
+            }
+            catch
+            {
+                Thread.Sleep(30);
+            }
+        }
         return null;
+    }
+
+    /// <summary>
+    /// Non-destructively probes the last character in the focused chat input by moving to the end,
+    /// selecting 1 character backward, copying it, and moving right to restore the caret at the end.
+    /// Works across Electron/Chromium webviews, browsers, and native Win32/WPF inputs without UIA.
+    /// </summary>
+    private static string? ProbeTrailingChatChar()
+    {
+        if (!TryClearClipboard()) return null;
+
+        // Move caret to very end of input
+        SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_END, extendedKey: true);
+        Thread.Sleep(40);
+
+        // Select 1 character backward
+        SendKeyCombo(NativeMethods.VK_SHIFT, NativeMethods.VK_LEFT, extendedKey: true);
+        Thread.Sleep(40);
+
+        // Copy selected character (clipboard stays empty if input is empty)
+        SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_C);
+        Thread.Sleep(70);
+
+        string? copied = TryGetClipboardText();
+
+        // Deselect and place caret cleanly back at the end if anything was selected
+        if (!string.IsNullOrEmpty(copied))
+        {
+            SendSingleKey(NativeMethods.VK_RIGHT, extended: true);
+            Thread.Sleep(40);
+        }
+
+        return copied;
     }
 
     private static bool TrySetClipboardText(string text)
@@ -831,29 +894,36 @@ public sealed class TrayHost : IDisposable
         if (_autoPaste && targetWindow != IntPtr.Zero && NativeMethods.IsWindow(targetWindow))
         {
             FocusWindowReliably(targetWindow);
-            Thread.Sleep(220);
+            Thread.Sleep(240);
             SendCtrlV();
 
             if (!string.IsNullOrEmpty(chatNote))
             {
-                Thread.Sleep(180);
-                string? existingText = TryReadFocusedInputText();
-                ChatPastePlan? plan = ChatPasteHelper.FormatNoteForPaste(chatNote, existingText);
+                // Give Electron/Chromium enough time to finish reading the PNG from clipboard
+                Thread.Sleep(400);
+
+                string? trailingChar = ProbeTrailingChatChar();
+                ChatPastePlan? plan = ChatPasteHelper.FormatNoteForPaste(chatNote, trailingChar);
                 if (plan != null)
                 {
                     if (plan.NeedsNewline)
                     {
                         SendShiftEnter();
-                        Thread.Sleep(40);
+                        Thread.Sleep(60);
                     }
 
                     if (TrySetClipboardText(plan.TextToPaste))
                     {
-                        Thread.Sleep(40);
+                        Thread.Sleep(60);
                         SendCtrlV();
-                        Thread.Sleep(150);
+                        // Give target app enough time to read pasted text before restoring PNG
+                        Thread.Sleep(350);
                         RestoreImageToClipboard(outPath);
                     }
+                }
+                else
+                {
+                    RestoreImageToClipboard(outPath);
                 }
             }
         }

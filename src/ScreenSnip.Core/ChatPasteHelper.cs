@@ -19,11 +19,11 @@ public static class ChatPasteHelper
             return null;
         }
 
-        bool hasExistingText = !string.IsNullOrWhiteSpace(existingChatText);
-        bool endsWithNewline = existingChatText is { Length: > 0 } &&
-                               (existingChatText[^1] == '\n' || existingChatText[^1] == '\r');
+        bool hasExistingContent = !string.IsNullOrEmpty(existingChatText);
+        bool endsWithNewline = hasExistingContent &&
+                               (existingChatText![^1] == '\n' || existingChatText[^1] == '\r');
 
-        return new ChatPastePlan(hasExistingText && !endsWithNewline, normalized);
+        return new ChatPastePlan(hasExistingContent && !endsWithNewline, normalized);
     }
 
     public static string? ParseCaptureNote(string? stdout)

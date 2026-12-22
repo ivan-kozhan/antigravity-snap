@@ -80,6 +80,9 @@ public static class NativeMethods
     public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
     [DllImport("user32.dll")]
+    public static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+    [DllImport("user32.dll")]
     public static extern bool DestroyIcon(IntPtr hIcon);
 
     [DllImport("user32.dll")]
@@ -116,8 +119,14 @@ public static class NativeMethods
     public const byte VK_SHIFT = 0x10;
     public const byte VK_CONTROL = 0x11;
     public const byte VK_MENU = 0x12;
+    public const byte VK_END = 0x23;
+    public const byte VK_LEFT = 0x25;
+    public const byte VK_RIGHT = 0x27;
+    public const byte VK_C = 0x43;
     public const byte VK_V = 0x56;
+    public const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
     public const uint KEYEVENTF_KEYUP = 0x0002;
+    public const uint MAPVK_VK_TO_VSC = 0;
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
     public const int MDT_EFFECTIVE_DPI = 0;

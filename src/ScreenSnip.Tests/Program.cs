@@ -103,6 +103,12 @@ try
     ChatPastePlan? pExisting = ChatPasteHelper.FormatNoteForPaste("check this", "already typing");
     Assert(pExisting != null && pExisting.NeedsNewline && pExisting.TextToPaste == "check this", "Existing chat text without newline should need newline");
 
+    ChatPastePlan? pTrailingSpace = ChatPasteHelper.FormatNoteForPaste("check this", " ");
+    Assert(pTrailingSpace != null && pTrailingSpace.NeedsNewline, "Trailing space character should still trigger a newline");
+
+    ChatPastePlan? pTrailingChar = ChatPasteHelper.FormatNoteForPaste("check this", "g");
+    Assert(pTrailingChar != null && pTrailingChar.NeedsNewline, "Single trailing char from probe should trigger a newline");
+
     ChatPastePlan? pTrailingLf = ChatPasteHelper.FormatNoteForPaste("check this", "line 1\n");
     Assert(pTrailingLf != null && !pTrailingLf.NeedsNewline, "Chat text ending with LF should not need extra newline");
 
