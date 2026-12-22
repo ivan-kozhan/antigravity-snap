@@ -109,6 +109,8 @@ public static class NativeMethods
     public const int SW_RESTORE = 9;
     public const uint GA_ROOT = 2;
 
+    public const byte VK_RETURN = 0x0D;
+    public const byte VK_SHIFT = 0x10;
     public const byte VK_CONTROL = 0x11;
     public const byte VK_MENU = 0x12;
     public const byte VK_V = 0x56;

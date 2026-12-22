@@ -21,8 +21,21 @@ public partial class MarkupToolbarControl : WpfUserControl
     public event Action<DrawingColor>? ColorSelected;
     public event Action? UndoClicked;
     public event Action? RedoClicked;
+    public event Action? NoteToggled;
+    public event Action? NoteConfirmRequested;
+    public event Action? NoteEscapeRequested;
+    public event Action? NoteTextChanged;
     public event Action? CancelClicked;
     public event Action? ConfirmClicked;
+
+    public string NoteText => NoteTextBox.Text ?? string.Empty;
+    public bool IsNoteFocused => NoteTextBox.IsKeyboardFocused;
+
+    public void FocusNoteInput()
+    {
+        NoteTextBox.Focus();
+        NoteTextBox.CaretIndex = NoteTextBox.Text?.Length ?? 0;
+    }
 
     public MarkupToolbarControl()
     {
@@ -116,6 +129,7 @@ public partial class MarkupToolbarControl : WpfUserControl
         StrokeSize activeSize,
         bool canUndo,
         bool canRedo,
+        bool noteOpen,
         bool placedAbove)
     {
         BtnArrow.IsChecked = activeTool == MarkupTool.Arrow;
@@ -127,6 +141,10 @@ public partial class MarkupToolbarControl : WpfUserControl
         BtnUndo.IsEnabled = canUndo;
         BtnRedo.IsEnabled = canRedo;
 
+        bool hasNoteText = !string.IsNullOrWhiteSpace(NoteTextBox.Text);
+        BtnNote.IsChecked = noteOpen;
+        NoteIndicatorDot.Visibility = hasNoteText && !noteOpen ? Visibility.Visible : Visibility.Collapsed;
+
         bool subVisible = activeTool != MarkupTool.None;
         bool showColors = activeTool != MarkupTool.None && activeTool != MarkupTool.Mosaic;
 
@@ -135,18 +153,25 @@ public partial class MarkupToolbarControl : WpfUserControl
         SubBarDivider.Visibility = showColors ? Visibility.Visible : Visibility.Collapsed;
         ColorSwatchesPanel.Visibility = showColors ? Visibility.Visible : Visibility.Collapsed;
 
-        // Stack sub-bar above main bar when toolbar is placed above the selection
-        if (placedAbove && subVisible)
+        NoteBarBorder.Visibility = noteOpen ? Visibility.Visible : Visibility.Collapsed;
+        NoteBarSpacer.Visibility = noteOpen ? Visibility.Visible : Visibility.Collapsed;
+
+        // Stack sub-bar and note-bar above main bar when toolbar is placed above the selection
+        if (placedAbove)
         {
-            Grid.SetRow(SubBarBorder, 0);
-            Grid.SetRow(BarSpacer, 1);
-            Grid.SetRow(MainBarBorder, 2);
+            Grid.SetRow(NoteBarBorder, 0);
+            Grid.SetRow(NoteBarSpacer, 1);
+            Grid.SetRow(SubBarBorder, 2);
+            Grid.SetRow(BarSpacer, 3);
+            Grid.SetRow(MainBarBorder, 4);
         }
         else
         {
             Grid.SetRow(MainBarBorder, 0);
             Grid.SetRow(BarSpacer, 1);
             Grid.SetRow(SubBarBorder, 2);
+            Grid.SetRow(NoteBarSpacer, 3);
+            Grid.SetRow(NoteBarBorder, 4);
         }
 
         BtnSizeSmall.IsChecked = activeSize == StrokeSize.Small;
@@ -179,6 +204,28 @@ public partial class MarkupToolbarControl : WpfUserControl
 
     private void OnUndoClick(object sender, RoutedEventArgs e) => UndoClicked?.Invoke();
     private void OnRedoClick(object sender, RoutedEventArgs e) => RedoClicked?.Invoke();
+    private void OnNoteToggleClick(object sender, RoutedEventArgs e) => NoteToggled?.Invoke();
     private void OnCancelClick(object sender, RoutedEventArgs e) => CancelClicked?.Invoke();
     private void OnConfirmClick(object sender, RoutedEventArgs e) => ConfirmClicked?.Invoke();
+
+    private void OnNoteTextBoxPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            NoteEscapeRequested?.Invoke();
+        }
+        else if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+        {
+            e.Handled = true;
+            NoteConfirmRequested?.Invoke();
+        }
+    }
+
+    private void OnNoteTextBoxTextChanged(object sender, TextChangedEventArgs e)
+    {
+        bool empty = string.IsNullOrEmpty(NoteTextBox.Text);
+        NotePlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        NoteTextChanged?.Invoke();
+    }
 }

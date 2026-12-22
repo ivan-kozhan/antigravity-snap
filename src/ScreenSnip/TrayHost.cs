@@ -5,8 +5,10 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Windows.Automation;
 using System.Windows.Forms;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ScreenSnip.Core;
 using ScreenSnip.Windows;
@@ -695,6 +697,89 @@ public sealed class TrayHost : IDisposable
         NativeMethods.keybd_event(NativeMethods.VK_CONTROL, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
     }
 
+    private static void SendShiftEnter()
+    {
+        NativeMethods.keybd_event(NativeMethods.VK_SHIFT, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(20);
+        NativeMethods.keybd_event(NativeMethods.VK_RETURN, 0, 0, UIntPtr.Zero);
+        Thread.Sleep(20);
+        NativeMethods.keybd_event(NativeMethods.VK_RETURN, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
+        Thread.Sleep(20);
+        NativeMethods.keybd_event(NativeMethods.VK_SHIFT, 0, NativeMethods.KEYEVENTF_KEYUP, UIntPtr.Zero);
+    }
+
+    private static string? TryReadFocusedInputText()
+    {
+        try
+        {
+            AutomationElement? focused = AutomationElement.FocusedElement;
+            if (focused == null) return null;
+
+            if (focused.TryGetCurrentPattern(TextPattern.Pattern, out object? textPatternObj) &&
+                textPatternObj is TextPattern textPattern)
+            {
+                return textPattern.DocumentRange.GetText(-1);
+            }
+
+            if (focused.TryGetCurrentPattern(ValuePattern.Pattern, out object? valuePatternObj) &&
+                valuePatternObj is ValuePattern valuePattern)
+            {
+                return valuePattern.Current.Value;
+            }
+        }
+        catch
+        {
+            // Target app may not expose UI Automation or may be busy
+        }
+
+        return null;
+    }
+
+    private static bool TrySetClipboardText(string text)
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                System.Windows.Clipboard.SetText(text);
+                return true;
+            }
+            catch
+            {
+                Thread.Sleep(30);
+            }
+        }
+        return false;
+    }
+
+    private static void RestoreImageToClipboard(string imagePath)
+    {
+        try
+        {
+            if (!File.Exists(imagePath)) return;
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.UriSource = new Uri(imagePath);
+            bmp.EndInit();
+            bmp.Freeze();
+
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetImage(bmp);
+                    return;
+                }
+                catch
+                {
+                    Thread.Sleep(30);
+                }
+            }
+        }
+        catch { }
+    }
+
     private void RunCaptureAndPaste(IntPtr fgBeforeSnip)
     {
         if (!File.Exists(_captureExe)) return;
@@ -722,24 +807,51 @@ public sealed class TrayHost : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardError = false
         };
 
         int exitCode;
+        string stdout;
         using (Process? p = Process.Start(psi))
         {
             if (p == null) return;
+            stdout = p.StandardOutput.ReadToEnd();
             p.WaitForExit();
             exitCode = p.ExitCode;
         }
 
         if (exitCode != 0) return;
 
+        string? chatNote = ChatPasteHelper.ParseCaptureNote(stdout);
+
         if (_autoPaste && targetWindow != IntPtr.Zero && NativeMethods.IsWindow(targetWindow))
         {
             FocusWindowReliably(targetWindow);
             Thread.Sleep(220);
             SendCtrlV();
+
+            if (!string.IsNullOrEmpty(chatNote))
+            {
+                Thread.Sleep(180);
+                string? existingText = TryReadFocusedInputText();
+                ChatPastePlan? plan = ChatPasteHelper.FormatNoteForPaste(chatNote, existingText);
+                if (plan != null)
+                {
+                    if (plan.NeedsNewline)
+                    {
+                        SendShiftEnter();
+                        Thread.Sleep(40);
+                    }
+
+                    if (TrySetClipboardText(plan.TextToPaste))
+                    {
+                        Thread.Sleep(40);
+                        SendCtrlV();
+                        Thread.Sleep(150);
+                        RestoreImageToClipboard(outPath);
+                    }
+                }
+            }
         }
     }
 

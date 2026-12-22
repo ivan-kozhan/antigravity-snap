@@ -90,6 +90,29 @@ try
         Assert(servers?["screen-snip"] == null, $"screen-snip still present in {jsonPath}");
     }
 
+    // ChatPasteHelper unit tests
+    Assert(ChatPasteHelper.FormatNoteForPaste(null, "hello") == null, "Null note should return null plan");
+    Assert(ChatPasteHelper.FormatNoteForPaste("   \r\n  ", "hello") == null, "Whitespace note should return null plan");
+
+    ChatPastePlan? pEmpty = ChatPasteHelper.FormatNoteForPaste("check this", "");
+    Assert(pEmpty != null && !pEmpty.NeedsNewline && pEmpty.TextToPaste == "check this", "Empty chat should not need newline");
+
+    ChatPastePlan? pNullExisting = ChatPasteHelper.FormatNoteForPaste("check this", null);
+    Assert(pNullExisting != null && !pNullExisting.NeedsNewline && pNullExisting.TextToPaste == "check this", "Unknown/null chat text should not need newline");
+
+    ChatPastePlan? pExisting = ChatPasteHelper.FormatNoteForPaste("check this", "already typing");
+    Assert(pExisting != null && pExisting.NeedsNewline && pExisting.TextToPaste == "check this", "Existing chat text without newline should need newline");
+
+    ChatPastePlan? pTrailingLf = ChatPasteHelper.FormatNoteForPaste("check this", "line 1\n");
+    Assert(pTrailingLf != null && !pTrailingLf.NeedsNewline, "Chat text ending with LF should not need extra newline");
+
+    ChatPastePlan? pTrailingCrlf = ChatPasteHelper.FormatNoteForPaste("line 1\r\nline 2  ", "prev\r\n");
+    Assert(pTrailingCrlf != null && !pTrailingCrlf.NeedsNewline && pTrailingCrlf.TextToPaste == "line 1\nline 2", "CRLF note should normalize to LF and trim");
+
+    Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\",\"note\":\" fix bug \\r\\nnow \"}\n") == "fix bug \nnow", "ParseCaptureNote should parse and normalize note");
+    Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\"}\n") == null, "ParseCaptureNote without note should return null");
+    Assert(ChatPasteHelper.ParseCaptureNote("not json\n{\"status\":\"ok\",\"note\":\"hello\"}\n") == "hello", "ParseCaptureNote should parse last JSON line");
+
     Console.WriteLine("ALL INTEGRATION TESTS PASSED");
     return 0;
 }

@@ -262,12 +262,14 @@ function runRegionCapture(delayMs = 0, hideHost = false) {
 
       const buf = fs.readFileSync(finalPath);
       const dims = readPngDimensions(buf);
+      const note = typeof parsed?.note === 'string' && parsed.note.trim() ? parsed.note.trim() : undefined;
       const item = {
         id,
         path: finalPath,
         width: parsed?.width || dims.width,
         height: parsed?.height || dims.height,
         clipboard: parsed?.clipboard ?? true,
+        ...(note ? { note } : {}),
         createdAt: new Date().toISOString(),
       };
 
@@ -560,12 +562,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       structuredContent: {
         launchNonce: `${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
         settings,
-        captures: captures.map(({ id, width, height, createdAt, clipboard }) => ({
+        captures: captures.map(({ id, width, height, createdAt, clipboard, note }) => ({
           id,
           width,
           height,
           createdAt,
           clipboard,
+          ...(note ? { note } : {}),
         })),
       },
     };
@@ -583,11 +586,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
 
     const { item, base64 } = result;
+    const noteSuffix = item.note ? `\nUser note: ${item.note}` : '';
     return {
       content: [
         {
           type: 'text',
-          text: `Region capture complete (ID: ${item.id}, size: ${item.width}×${item.height}${item.clipboard ? ', copied to clipboard' : ''}).`,
+          text: `Region capture complete (ID: ${item.id}, size: ${item.width}×${item.height}${item.clipboard ? ', copied to clipboard' : ''}).${noteSuffix}`,
         },
         {
           type: 'image',
@@ -602,6 +606,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         height: item.height,
         createdAt: item.createdAt,
         clipboard: item.clipboard,
+        ...(item.note ? { note: item.note } : {}),
       },
     };
   }
@@ -624,11 +629,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
 
     const base64 = readCaptureBase64(item);
+    const noteSuffix = item.note ? `\nUser note: ${item.note}` : '';
     return {
       content: [
         {
           type: 'text',
-          text: `Loaded screenshot (ID: ${item.id}, size: ${item.width}×${item.height}, created: ${item.createdAt}).`,
+          text: `Loaded screenshot (ID: ${item.id}, size: ${item.width}×${item.height}, created: ${item.createdAt}).${noteSuffix}`,
         },
         {
           type: 'image',
@@ -661,14 +667,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           height: item.height,
           createdAt: item.createdAt,
           clipboard: item.clipboard,
+          ...(item.note ? { note: item.note } : {}),
           dataUrl: `data:image/png;base64,${base64}`,
         },
-        captures: captures.map(({ id, width, height, createdAt, clipboard }) => ({
+        captures: captures.map(({ id, width, height, createdAt, clipboard, note }) => ({
           id,
           width,
           height,
           createdAt,
           clipboard,
+          ...(note ? { note } : {}),
         })),
       },
     };
@@ -689,12 +697,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [{ type: 'text', text: `count=${captures.length}` }],
       structuredContent: {
         settings,
-        captures: captures.map(({ id, width, height, createdAt, clipboard }) => ({
+        captures: captures.map(({ id, width, height, createdAt, clipboard, note }) => ({
           id,
           width,
           height,
           createdAt,
           clipboard,
+          ...(note ? { note } : {}),
         })),
       },
     };
@@ -718,6 +727,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           height: item.height,
           createdAt: item.createdAt,
           clipboard: item.clipboard,
+          ...(item.note ? { note: item.note } : {}),
           dataUrl: `data:image/png;base64,${base64}`,
         },
       },
@@ -739,12 +749,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     return {
       content: [{ type: 'text', text: `deleted ${args?.id}` }],
       structuredContent: {
-        captures: remaining.map(({ id, width, height, createdAt, clipboard }) => ({
+        captures: remaining.map(({ id, width, height, createdAt, clipboard, note }) => ({
           id,
           width,
           height,
           createdAt,
           clipboard,
+          ...(note ? { note } : {}),
         })),
       },
     };

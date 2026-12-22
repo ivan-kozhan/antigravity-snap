@@ -69,9 +69,18 @@ public partial class SnipOverlayWindow : Window
     private DrawingPoint _textOrigin;
     private float _textFontPixels = 20f;
     private float _currentDpiScale = 1.0f;
+    private bool _isNoteOpen;
 
     public Rectangle SelectedRect { get; private set; } = Rectangle.Empty;
     public bool Captured { get; private set; }
+    public string ChatNote
+    {
+        get
+        {
+            string raw = (Toolbar.NoteText ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Trim();
+            return raw;
+        }
+    }
 
     public SnipOverlayWindow(Bitmap screenBmp, Rectangle virtualBounds)
     {
@@ -107,6 +116,10 @@ public partial class SnipOverlayWindow : Window
         };
         Toolbar.UndoClicked += PerformUndo;
         Toolbar.RedoClicked += PerformRedo;
+        Toolbar.NoteToggled += ToggleNoteBar;
+        Toolbar.NoteConfirmRequested += ConfirmCapture;
+        Toolbar.NoteEscapeRequested += CollapseNoteBar;
+        Toolbar.NoteTextChanged += UpdateToolbarStateAndPosition;
         Toolbar.CancelClicked += CancelCapture;
         Toolbar.ConfirmClicked += ConfirmCapture;
 
@@ -167,8 +180,8 @@ public partial class SnipOverlayWindow : Window
 
     private void OnWindowPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        // Let the inline TextBox handle its own keys
-        if (_textBox != null && _textBox.IsKeyboardFocused)
+        // Let the inline TextBox or chat note TextBox handle its own keys
+        if ((_textBox != null && _textBox.IsKeyboardFocused) || Toolbar.IsNoteFocused)
         {
             return;
         }
@@ -246,6 +259,10 @@ public partial class SnipOverlayWindow : Window
                     ToggleTool(MarkupTool.Mosaic);
                     e.Handled = true;
                     break;
+                case WpfKey.N:
+                    ToggleNoteBar();
+                    e.Handled = true;
+                    break;
             }
         }
     }
@@ -274,6 +291,13 @@ public partial class SnipOverlayWindow : Window
         if (_textBox != null)
         {
             CommitTextBox();
+        }
+
+        // Unfocus the chat note input when clicking on the canvas so tool shortcuts resume
+        if (Toolbar.IsNoteFocused)
+        {
+            Keyboard.ClearFocus();
+            Focus();
         }
 
         // Selection mode (resize handles, move, double-click confirm)
@@ -430,7 +454,14 @@ public partial class SnipOverlayWindow : Window
             return;
         }
 
-        // 2. Active drawing stroke -> cancel current stroke
+        // 2. Chat note bar open -> collapse bar (preserving text) and return focus
+        if (_isNoteOpen)
+        {
+            CollapseNoteBar();
+            return;
+        }
+
+        // 3. Active drawing stroke -> cancel current stroke
         if (_isDrawing)
         {
             _isDrawing = false;
@@ -495,6 +526,35 @@ public partial class SnipOverlayWindow : Window
         UpdateToolbarStateAndPosition();
         UpdateCursorForPoint(ToPhysical(Mouse.GetPosition(RootGrid)));
         RedrawOverlay();
+    }
+
+    private void ToggleNoteBar()
+    {
+        if (_textBox != null)
+        {
+            CommitTextBox();
+        }
+
+        _isNoteOpen = !_isNoteOpen;
+        UpdateToolbarStateAndPosition();
+        if (_isNoteOpen)
+        {
+            Dispatcher.BeginInvoke(() => Toolbar.FocusNoteInput());
+        }
+        else
+        {
+            Keyboard.ClearFocus();
+            Focus();
+        }
+    }
+
+    private void CollapseNoteBar()
+    {
+        if (!_isNoteOpen) return;
+        _isNoteOpen = false;
+        UpdateToolbarStateAndPosition();
+        Keyboard.ClearFocus();
+        Focus();
     }
 
     private void PerformUndo()
@@ -720,7 +780,7 @@ public partial class SnipOverlayWindow : Window
         _currentDpiScale = NativeMethods.GetDpiScaleForPoint(screenAnchor.X, screenAnchor.Y);
 
         // First update state with placedAbove=false to measure exact desired size
-        Toolbar.UpdateState(_activeTool, _activeColor, _activeSize, _history.CanUndo, _history.CanRedo, placedAbove: false);
+        Toolbar.UpdateState(_activeTool, _activeColor, _activeSize, _history.CanUndo, _history.CanRedo, _isNoteOpen, placedAbove: false);
         Toolbar.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         double totalW = Toolbar.DesiredSize.Width;
         double totalH = Toolbar.DesiredSize.Height;
@@ -753,7 +813,7 @@ public partial class SnipOverlayWindow : Window
 
         if (placedAbove)
         {
-            Toolbar.UpdateState(_activeTool, _activeColor, _activeSize, _history.CanUndo, _history.CanRedo, placedAbove: true);
+            Toolbar.UpdateState(_activeTool, _activeColor, _activeSize, _history.CanUndo, _history.CanRedo, _isNoteOpen, placedAbove: true);
         }
 
         left = Math.Clamp(left, monLeft + margin, Math.Max(monLeft + margin, monRight - totalW - margin));

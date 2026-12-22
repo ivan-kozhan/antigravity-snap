@@ -10,6 +10,7 @@ interface CaptureMeta {
   height: number;
   createdAt: string;
   clipboard?: boolean;
+  note?: string;
 }
 
 interface CaptureDetail extends CaptureMeta {
@@ -203,11 +204,12 @@ async function attachCaptureToContext(capture: CaptureDetail | null) {
       await app.updateModelContext({ content: [] });
       attachedId = null;
     } else {
+      const notePart = capture.note ? ` User note: ${capture.note}` : '';
       await app.updateModelContext({
         content: [
           {
             type: 'text',
-            text: `The user attached a region screenshot (ID: ${capture.id}, size: ${capture.width}×${capture.height}). Please call the screen-snip plugin's get_screenshot tool (with id: "${capture.id}") to view it.`,
+            text: `The user attached a region screenshot (ID: ${capture.id}, size: ${capture.width}×${capture.height}).${notePart} Please call the screen-snip plugin's get_screenshot tool (with id: "${capture.id}") to view it.`,
           },
           {
             type: 'resource_link',
@@ -234,6 +236,9 @@ async function selectCapture(id: string) {
     const sc = (res as { structuredContent?: { capture?: CaptureDetail } }).structuredContent;
     if (sc?.capture) {
       activeCapture = sc.capture;
+      if (sc.capture.note && !el.noteInput.value.trim()) {
+        el.noteInput.value = sc.capture.note;
+      }
       render();
     }
   } catch (err) {
@@ -332,6 +337,9 @@ async function handleSnip() {
     } else if (sc?.capture) {
       activeCapture = sc.capture;
       if (sc.captures) captures = sc.captures;
+      if (sc.capture.note) {
+        el.noteInput.value = sc.capture.note;
+      }
       setStatus(
         `Captured (${sc.capture.width}×${sc.capture.height})${sc.capture.clipboard ? ' · copied to clipboard' : ''}`,
         'success',

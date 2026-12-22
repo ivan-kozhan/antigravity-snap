@@ -166,6 +166,8 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Main floating toolbar -->
@@ -229,6 +231,28 @@
 
                 <Border Style="{StaticResource ToolbarDividerStyle}" />
 
+                <!-- Chat note toggle -->
+                <ToggleButton x:Name="BtnNote"
+                              Style="{StaticResource ToolToggleButtonStyle}"
+                              ToolTip="Chat note (N)"
+                              Click="OnNoteToggleClick">
+                    <Grid Width="24" Height="24">
+                        <TextBlock Text="&#xE8BD;"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        <Ellipse x:Name="NoteIndicatorDot"
+                                 Width="5"
+                                 Height="5"
+                                 Fill="#38BDF8"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Top"
+                                 Margin="0,1,1,0"
+                                 Visibility="Collapsed" />
+                    </Grid>
+                </ToggleButton>
+
+                <Border Style="{StaticResource ToolbarDividerStyle}" />
+
                 <!-- Confirm / Cancel actions -->
                 <Button x:Name="BtnCancel"
                         Style="{StaticResource CancelIconButtonStyle}"
@@ -287,6 +311,51 @@
                             Orientation="Horizontal"
                             VerticalAlignment="Center" />
             </StackPanel>
+        </Border>
+
+        <!-- Spacer before note bar -->
+        <Border x:Name="NoteBarSpacer" Grid.Row="3" Height="6" Visibility="Collapsed" />
+
+        <!-- Collapsible chat note input bar -->
+        <Border x:Name="NoteBarBorder"
+                Grid.Row="4"
+                HorizontalAlignment="Left"
+                Width="380"
+                Background="{StaticResource PanelBackgroundBrush}"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="7"
+                Padding="10,7"
+                Visibility="Collapsed">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.4" Color="#000000" />
+            </Border.Effect>
+            <Grid>
+                <TextBlock x:Name="NotePlaceholder"
+                           Text="Add chat message… (Enter to paste, Shift+Enter for new line)"
+                           FontFamily="Segoe UI"
+                           FontSize="12"
+                           Foreground="#64748B"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBox x:Name="NoteTextBox"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         MinHeight="20"
+                         MaxHeight="92"
+                         FontFamily="Segoe UI"
+                         FontSize="12.5"
+                         Foreground="#F8FAFC"
+                         CaretBrush="#38BDF8"
+                         SelectionBrush="#6638BDF8"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="0"
+                         PreviewKeyDown="OnNoteTextBoxPreviewKeyDown"
+                         TextChanged="OnNoteTextBoxTextChanged" />
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

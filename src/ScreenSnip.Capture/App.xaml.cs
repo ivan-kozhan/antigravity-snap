@@ -4,6 +4,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using ScreenSnip.Capture.Rendering;
 using ScreenSnip.Capture.Windows;
@@ -206,14 +207,21 @@ public partial class App : WpfApplication
                 }
             }
 
+            string? note = string.IsNullOrEmpty(overlay.ChatNote) ? null : overlay.ChatNote;
+            var jsonOptions = new JsonSerializerOptions
+            {
+                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+            };
+
             WriteStdout(JsonSerializer.Serialize(new
             {
                 status = "ok",
                 path = outPath,
                 width = exported.Width,
                 height = exported.Height,
-                clipboard = copied
-            }));
+                clipboard = copied,
+                note
+            }, jsonOptions));
             return 0;
         }
         catch (Exception ex)
