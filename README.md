@@ -11,6 +11,10 @@ Your screenshot lands directly in **Antigravity, DeepSeek Harness, Claude, Curso
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0ea5e9?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 / 11" />
   <img src="https://img.shields.io/badge/node-%3E%3D18-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 18+" />
   <img src="https://img.shields.io/badge/MCP-stdio%20server-2563eb?style=flat-square" alt="MCP Server" />
+<<<<<<< HEAD
+=======
+  <img src="https://img.shields.io/badge/version-1.1.0-1e293b?style=flat-square" alt="Version 1.1.0" />
+>>>>>>> 5ae87c86f9f6a6eb8f9b3d719bf5a80f61b1e9fb
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
 </p>
 
