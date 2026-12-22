@@ -683,30 +683,22 @@ public sealed class TrayHost : IDisposable
         }
     }
 
-    private static void PressKey(byte vk, bool keyUp = false, bool extended = false)
+    private static void PressKey(byte vk, bool keyUp = false)
     {
         byte scan = (byte)NativeMethods.MapVirtualKey(vk, NativeMethods.MAPVK_VK_TO_VSC);
-        uint flags = (extended ? NativeMethods.KEYEVENTF_EXTENDEDKEY : 0u) |
-                     (keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0u);
+        uint flags = keyUp ? NativeMethods.KEYEVENTF_KEYUP : 0u;
         NativeMethods.keybd_event(vk, scan, flags, UIntPtr.Zero);
     }
 
-    private static void SendKeyCombo(byte modifierVk, byte keyVk, bool extendedKey = false)
+    private static void SendKeyCombo(byte modifierVk, byte keyVk)
     {
         PressKey(modifierVk);
         Thread.Sleep(20);
-        PressKey(keyVk, extended: extendedKey);
+        PressKey(keyVk);
         Thread.Sleep(20);
-        PressKey(keyVk, keyUp: true, extended: extendedKey);
+        PressKey(keyVk, keyUp: true);
         Thread.Sleep(20);
         PressKey(modifierVk, keyUp: true);
-    }
-
-    private static void SendSingleKey(byte keyVk, bool extended = false)
-    {
-        PressKey(keyVk, extended: extended);
-        Thread.Sleep(20);
-        PressKey(keyVk, keyUp: true, extended: extended);
     }
 
     private static void WaitForKeysReleased()
@@ -734,74 +726,6 @@ public sealed class TrayHost : IDisposable
         SendKeyCombo(NativeMethods.VK_SHIFT, NativeMethods.VK_RETURN);
     }
 
-    private static bool TryClearClipboard()
-    {
-        for (int attempt = 0; attempt < 3; attempt++)
-        {
-            try
-            {
-                System.Windows.Clipboard.Clear();
-                return true;
-            }
-            catch
-            {
-                Thread.Sleep(30);
-            }
-        }
-        return false;
-    }
-
-    private static string? TryGetClipboardText()
-    {
-        for (int attempt = 0; attempt < 3; attempt++)
-        {
-            try
-            {
-                return System.Windows.Clipboard.ContainsText()
-                    ? System.Windows.Clipboard.GetText()
-                    : string.Empty;
-            }
-            catch
-            {
-                Thread.Sleep(30);
-            }
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// Non-destructively probes the last character in the focused chat input by moving to the end,
-    /// selecting 1 character backward, copying it, and moving right to restore the caret at the end.
-    /// Works across Electron/Chromium webviews, browsers, and native Win32/WPF inputs without UIA.
-    /// </summary>
-    private static string? ProbeTrailingChatChar()
-    {
-        if (!TryClearClipboard()) return null;
-
-        // Move caret to very end of input
-        SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_END, extendedKey: true);
-        Thread.Sleep(40);
-
-        // Select 1 character backward
-        SendKeyCombo(NativeMethods.VK_SHIFT, NativeMethods.VK_LEFT, extendedKey: true);
-        Thread.Sleep(40);
-
-        // Copy selected character (clipboard stays empty if input is empty)
-        SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_C);
-        Thread.Sleep(70);
-
-        string? copied = TryGetClipboardText();
-
-        // Deselect and place caret cleanly back at the end if anything was selected
-        if (!string.IsNullOrEmpty(copied))
-        {
-            SendSingleKey(NativeMethods.VK_RIGHT, extended: true);
-            Thread.Sleep(40);
-        }
-
-        return copied;
-    }
-
     private static bool TrySetClipboardText(string text)
     {
         for (int attempt = 0; attempt < 3; attempt++)
@@ -819,15 +743,17 @@ public sealed class TrayHost : IDisposable
         return false;
     }
 
-    private static void RestoreImageToClipboard(string imagePath)
+    private static bool TrySetImageToClipboard(string imagePath)
     {
         try
         {
-            if (!File.Exists(imagePath)) return;
+            if (!File.Exists(imagePath)) return false;
+            byte[] bytes = File.ReadAllBytes(imagePath);
+            using var ms = new MemoryStream(bytes);
             var bmp = new BitmapImage();
             bmp.BeginInit();
             bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.UriSource = new Uri(imagePath);
+            bmp.StreamSource = ms;
             bmp.EndInit();
             bmp.Freeze();
 
@@ -836,7 +762,7 @@ public sealed class TrayHost : IDisposable
                 try
                 {
                     System.Windows.Clipboard.SetImage(bmp);
-                    return;
+                    return true;
                 }
                 catch
                 {
@@ -845,6 +771,7 @@ public sealed class TrayHost : IDisposable
             }
         }
         catch { }
+        return false;
     }
 
     private void RunCaptureAndPaste(IntPtr fgBeforeSnip)
@@ -893,37 +820,35 @@ public sealed class TrayHost : IDisposable
 
         if (_autoPaste && targetWindow != IntPtr.Zero && NativeMethods.IsWindow(targetWindow))
         {
-            FocusWindowReliably(targetWindow);
-            Thread.Sleep(240);
-            SendCtrlV();
-
-            if (!string.IsNullOrEmpty(chatNote))
+            if (string.IsNullOrEmpty(chatNote))
             {
-                // Give Electron/Chromium enough time to finish reading the PNG from clipboard
-                Thread.Sleep(400);
+                // Image-only capture: PNG is already on clipboard from snip-capture.exe
+                FocusWindowReliably(targetWindow);
+                Thread.Sleep(220);
+                SendCtrlV();
+            }
+            else
+            {
+                // Text-first, image-second: plain text pastes synchronously (<30ms),
+                // and PNG pastes last so nothing overwrites it while the app decodes the image.
+                bool textCopied = TrySetClipboardText(chatNote);
 
-                string? trailingChar = ProbeTrailingChatChar();
-                ChatPastePlan? plan = ChatPasteHelper.FormatNoteForPaste(chatNote, trailingChar);
-                if (plan != null)
+                FocusWindowReliably(targetWindow);
+                Thread.Sleep(220);
+                WaitForKeysReleased();
+
+                if (textCopied)
                 {
-                    if (plan.NeedsNewline)
-                    {
-                        SendShiftEnter();
-                        Thread.Sleep(60);
-                    }
-
-                    if (TrySetClipboardText(plan.TextToPaste))
-                    {
-                        Thread.Sleep(60);
-                        SendCtrlV();
-                        // Give target app enough time to read pasted text before restoring PNG
-                        Thread.Sleep(350);
-                        RestoreImageToClipboard(outPath);
-                    }
+                    SendShiftEnter();
+                    Thread.Sleep(40);
+                    SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_V);
+                    Thread.Sleep(80);
                 }
-                else
+
+                if (TrySetImageToClipboard(outPath))
                 {
-                    RestoreImageToClipboard(outPath);
+                    Thread.Sleep(40);
+                    SendKeyCombo(NativeMethods.VK_CONTROL, NativeMethods.VK_V);
                 }
             }
         }

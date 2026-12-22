@@ -91,29 +91,9 @@ try
     }
 
     // ChatPasteHelper unit tests
-    Assert(ChatPasteHelper.FormatNoteForPaste(null, "hello") == null, "Null note should return null plan");
-    Assert(ChatPasteHelper.FormatNoteForPaste("   \r\n  ", "hello") == null, "Whitespace note should return null plan");
-
-    ChatPastePlan? pEmpty = ChatPasteHelper.FormatNoteForPaste("check this", "");
-    Assert(pEmpty != null && !pEmpty.NeedsNewline && pEmpty.TextToPaste == "check this", "Empty chat should not need newline");
-
-    ChatPastePlan? pNullExisting = ChatPasteHelper.FormatNoteForPaste("check this", null);
-    Assert(pNullExisting != null && !pNullExisting.NeedsNewline && pNullExisting.TextToPaste == "check this", "Unknown/null chat text should not need newline");
-
-    ChatPastePlan? pExisting = ChatPasteHelper.FormatNoteForPaste("check this", "already typing");
-    Assert(pExisting != null && pExisting.NeedsNewline && pExisting.TextToPaste == "check this", "Existing chat text without newline should need newline");
-
-    ChatPastePlan? pTrailingSpace = ChatPasteHelper.FormatNoteForPaste("check this", " ");
-    Assert(pTrailingSpace != null && pTrailingSpace.NeedsNewline, "Trailing space character should still trigger a newline");
-
-    ChatPastePlan? pTrailingChar = ChatPasteHelper.FormatNoteForPaste("check this", "g");
-    Assert(pTrailingChar != null && pTrailingChar.NeedsNewline, "Single trailing char from probe should trigger a newline");
-
-    ChatPastePlan? pTrailingLf = ChatPasteHelper.FormatNoteForPaste("check this", "line 1\n");
-    Assert(pTrailingLf != null && !pTrailingLf.NeedsNewline, "Chat text ending with LF should not need extra newline");
-
-    ChatPastePlan? pTrailingCrlf = ChatPasteHelper.FormatNoteForPaste("line 1\r\nline 2  ", "prev\r\n");
-    Assert(pTrailingCrlf != null && !pTrailingCrlf.NeedsNewline && pTrailingCrlf.TextToPaste == "line 1\nline 2", "CRLF note should normalize to LF and trim");
+    Assert(ChatPasteHelper.NormalizeNote(null) == null, "Null note should normalize to null");
+    Assert(ChatPasteHelper.NormalizeNote("   \r\n  ") == null, "Whitespace note should normalize to null");
+    Assert(ChatPasteHelper.NormalizeNote("line 1\r\nline 2  ") == "line 1\nline 2", "CRLF note should normalize to LF and trim");
 
     Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\",\"note\":\" fix bug \\r\\nnow \"}\n") == "fix bug \nnow", "ParseCaptureNote should parse and normalize note");
     Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\"}\n") == null, "ParseCaptureNote without note should return null");

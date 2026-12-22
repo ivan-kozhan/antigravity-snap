@@ -2,11 +2,9 @@ using System.Text.Json.Nodes;
 
 namespace ScreenSnip.Core;
 
-public sealed record ChatPastePlan(bool NeedsNewline, string TextToPaste);
-
 public static class ChatPasteHelper
 {
-    public static ChatPastePlan? FormatNoteForPaste(string? note, string? existingChatText)
+    public static string? NormalizeNote(string? note)
     {
         if (string.IsNullOrWhiteSpace(note))
         {
@@ -14,16 +12,7 @@ public static class ChatPasteHelper
         }
 
         string normalized = note.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
-        if (normalized.Length == 0)
-        {
-            return null;
-        }
-
-        bool hasExistingContent = !string.IsNullOrEmpty(existingChatText);
-        bool endsWithNewline = hasExistingContent &&
-                               (existingChatText![^1] == '\n' || existingChatText[^1] == '\r');
-
-        return new ChatPastePlan(hasExistingContent && !endsWithNewline, normalized);
+        return normalized.Length == 0 ? null : normalized;
     }
 
     public static string? ParseCaptureNote(string? stdout)
@@ -42,12 +31,7 @@ public static class ChatPasteHelper
             {
                 if (JsonNode.Parse(line) is JsonObject obj)
                 {
-                    string? note = obj["note"]?.GetValue<string>();
-                    if (!string.IsNullOrWhiteSpace(note))
-                    {
-                        return note.Replace("\r\n", "\n").Replace('\r', '\n').Trim();
-                    }
-                    return null;
+                    return NormalizeNote(obj["note"]?.GetValue<string>());
                 }
             }
             catch
