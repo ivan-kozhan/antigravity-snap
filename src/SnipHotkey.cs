@@ -222,7 +222,7 @@ namespace ScreenSnipHotkey
 
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = CreateTrayIcon();
-            _trayIcon.Text = "AI Screen Snip Helper";
+            _trayIcon.Text = "Screen Snip";
             _trayIcon.Visible = true;
             _trayIcon.DoubleClick += delegate { TriggerSnip(); };
 
@@ -249,6 +249,16 @@ namespace ScreenSnipHotkey
 
         private Icon CreateTrayIcon()
         {
+            try
+            {
+                Icon embedded = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (embedded != null)
+                {
+                    return embedded;
+                }
+            }
+            catch { }
+
             using (Bitmap bmp = new Bitmap(32, 32))
             {
                 using (Graphics g = Graphics.FromImage(bmp))
@@ -345,7 +355,19 @@ namespace ScreenSnipHotkey
 
             menu.Items.Add(new ToolStripSeparator());
 
-            ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit Screen Snip Helper");
+            ToolStripMenuItem integrationsItem = new ToolStripMenuItem("AI Integrations...");
+            integrationsItem.Click += delegate
+            {
+                using (IntegrationsDialog dlg = new IntegrationsDialog(Program.ResolveAppRoot(), _dataDir))
+                {
+                    dlg.ShowDialog();
+                }
+            };
+            menu.Items.Add(integrationsItem);
+
+            menu.Items.Add(new ToolStripSeparator());
+
+            ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit Screen Snip");
             exitItem.Click += delegate { ExitCleanly(); };
             menu.Items.Add(exitItem);
 
@@ -880,14 +902,46 @@ namespace ScreenSnipHotkey
         private const string MUTEX_NAME = "Local\\AntigravityScreenSnipHotkey_v1";
         private const string QUIT_EVENT_NAME = "Local\\AntigravityScreenSnipHotkey_Quit_v1";
 
+        internal static string ResolveAppRoot()
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
+            string leaf = Path.GetFileName(baseDir);
+            if (string.Equals(leaf, "bin", StringComparison.OrdinalIgnoreCase))
+            {
+                string parent = Path.GetDirectoryName(baseDir);
+                if (!string.IsNullOrEmpty(parent))
+                {
+                    return parent;
+                }
+            }
+            return baseDir;
+        }
+
+        private static string ResolveDefaultCaptureExe()
+        {
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string inBin = Path.Combine(Path.Combine(baseDir, "bin"), "snip-capture.exe");
+            if (File.Exists(inBin))
+            {
+                return inBin;
+            }
+            return Path.Combine(baseDir, "snip-capture.exe");
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
-            string dataDir = Path.Combine(Path.GetTempPath(), "screen-snip-data");
-            string captureExe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "snip-capture.exe");
+            string dataDir = IntegrationsManager.GetDefaultDataDir();
+            string captureExe = ResolveDefaultCaptureExe();
             bool replace = false;
-            bool standalone = false;
+            bool explicitStandalone = false;
+            bool hasParentPid = false;
             int parentPid = 0;
+
+            bool quitOnly = false;
+            bool configureIntegrations = false;
+            bool removeAllIntegrations = false;
+            string applyIntegrationsCsv = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -901,7 +955,10 @@ namespace ScreenSnipHotkey
                 }
                 else if (args[i] == "--parent-pid" && i + 1 < args.Length)
                 {
-                    int.TryParse(args[++i], out parentPid);
+                    if (int.TryParse(args[++i], out parentPid) && parentPid > 0)
+                    {
+                        hasParentPid = true;
+                    }
                 }
                 else if (args[i] == "--replace")
                 {
@@ -909,9 +966,72 @@ namespace ScreenSnipHotkey
                 }
                 else if (args[i] == "--standalone")
                 {
-                    standalone = true;
+                    explicitStandalone = true;
+                }
+                else if (args[i] == "--quit")
+                {
+                    quitOnly = true;
+                }
+                else if (args[i] == "--configure-integrations")
+                {
+                    configureIntegrations = true;
+                }
+                else if (args[i] == "--apply-integrations" && i + 1 < args.Length)
+                {
+                    applyIntegrationsCsv = args[++i];
+                }
+                else if (args[i] == "--remove-all-integrations")
+                {
+                    removeAllIntegrations = true;
                 }
             }
+
+            if (quitOnly)
+            {
+                try
+                {
+                    using (EventWaitHandle oldQuit = EventWaitHandle.OpenExisting(QUIT_EVENT_NAME))
+                    {
+                        oldQuit.Set();
+                    }
+                }
+                catch { }
+                return 0;
+            }
+
+            if (removeAllIntegrations)
+            {
+                try
+                {
+                    IntegrationsManager.RemoveAll();
+                }
+                catch { }
+                return 0;
+            }
+
+            if (applyIntegrationsCsv != null)
+            {
+                try
+                {
+                    string[] ids = applyIntegrationsCsv.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                    IntegrationsManager.ApplyMany(ids, ResolveAppRoot(), dataDir);
+                }
+                catch { }
+                return 0;
+            }
+
+            if (configureIntegrations)
+            {
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                using (IntegrationsDialog dlg = new IntegrationsDialog(ResolveAppRoot(), dataDir))
+                {
+                    dlg.ShowDialog();
+                }
+                return 0;
+            }
+
+            bool standalone = !hasParentPid || explicitStandalone;
 
             if (replace)
             {
