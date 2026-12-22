@@ -102,17 +102,19 @@ With **Screen Snip**:
 ### Option 2: Portable release package
 
 1. Download the latest `screen-snip-vX.X.X-windows.zip` from [Releases](https://github.com/shdajshdjk/antigravity-screen-snip/releases).
-2. Unzip and double-click **`ScreenSnip.exe`** for standalone mode, or **`install.cmd`** to install for Antigravity and DeepSeek Harness.
-3. Restart Antigravity or DeepSeek Harness, then press **`Alt + A`**.
+2. Unzip and double-click **`ScreenSnip.exe`** to start in standalone mode (`Alt + A`).
+3. To wire up MCP integrations (Antigravity, DeepSeek Harness, Claude, Cursor, Windsurf), right-click the tray icon → **AI Integrations...** and restart your AI app.
 
 ### Option 3: Build from source
 
-Download this repository (**Code** → **Download ZIP**), unzip, and double-click **`install.cmd`** (or run `scripts\build-installer.ps1` with Inno Setup 6 to build the `.exe` installer).
+Download this repository (**Code** → **Download ZIP**), unzip, and run:
+- `scripts\build.ps1` to build the portable app into `dist\screen-snip\`, or
+- `scripts\build-installer.ps1` (with Inno Setup 6) to build `dist\ScreenSnip-Setup-vX.X.X.exe`.
 
 ### Uninstall
 
 - **Installer:** Uninstall **Screen Snip** from Windows **Settings → Apps → Installed apps** (automatically removes MCP registrations and asks before deleting saved screenshots).
-- **Portable:** Double-click **`uninstall.cmd`**, then restart Antigravity / DeepSeek Harness.
+- **Portable:** Run `ScreenSnip.exe --remove-all-integrations`, exit the tray app, and delete the unzipped folder.
 
 ---
 
@@ -210,7 +212,7 @@ Registering a global hotkey, simulating `Ctrl + V`, and hiding windows can trigg
 <details>
 <summary><strong>Where are screenshots saved?</strong></summary>
 
-Locally in `%USERPROFILE%\.gemini\antigravity\plugin_data\screen-snip\captures\`. Nothing is uploaded unless you send it to your AI chat.
+Locally in `%LOCALAPPDATA%\Screen Snip\captures\`. Nothing is uploaded unless you send it to your AI chat.
 
 </details>
 

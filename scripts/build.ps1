@@ -89,10 +89,6 @@ foreach ($f in @('plugin.json', 'mcp_config.json', 'README.md', 'LICENSE')) {
 }
 Copy-Item "$repo\skills" "$out\skills" -Recurse -Force
 Copy-Item "$repo\assets" "$out\assets" -Recurse -Force
-Copy-Item "$repo\scripts\install.ps1" "$out\install.ps1" -Force
-Copy-Item "$repo\scripts\uninstall.ps1" "$out\uninstall.ps1" -Force
-Copy-Item "$repo\install.cmd" "$out\install.cmd" -Force
-Copy-Item "$repo\uninstall.cmd" "$out\uninstall.cmd" -Force
 
 Write-Host ''
 Write-Host "Build done: $out (v$appVersion)" -ForegroundColor Green
