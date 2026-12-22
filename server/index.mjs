@@ -23,7 +23,8 @@ function getArg(prefix, fallback) {
 }
 
 const PLUGIN_ROOT = getArg('--plugin-root=', path.resolve(__dirname, '..'));
-const DATA_DIR = getArg('--data-dir=', path.join(os.tmpdir(), 'screen-snip-data'));
+const DEFAULT_DATA_DIR = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'Screen Snip');
+const DATA_DIR = getArg('--data-dir=', DEFAULT_DATA_DIR);
 const HOST_KIND = getArg('--host=', process.argv.includes('--generic') ? 'generic' : 'antigravity').toLowerCase();
 const IS_ANTIGRAVITY_HOST = HOST_KIND === 'antigravity';
 const REPLACE_HOTKEY = process.argv.includes('--replace-hotkey');
@@ -32,7 +33,10 @@ const HOSTS_DIR = path.join(DATA_DIR, 'hosts');
 const INDEX_PATH = path.join(DATA_DIR, 'captures.json');
 const SETTINGS_PATH = path.join(DATA_DIR, 'settings.json');
 const CAPTURE_EXE = path.join(PLUGIN_ROOT, 'bin', 'snip-capture.exe');
-const HOTKEY_EXE = path.join(PLUGIN_ROOT, 'bin', 'snip-hotkey.exe');
+const ROOT_HOTKEY_EXE = path.join(PLUGIN_ROOT, 'ScreenSnip.exe');
+const HOTKEY_EXE = fs.existsSync(ROOT_HOTKEY_EXE)
+  ? ROOT_HOTKEY_EXE
+  : path.join(PLUGIN_ROOT, 'bin', 'snip-hotkey.exe');
 const APP_HTML_PATH = path.join(PLUGIN_ROOT, 'ui', 'dist', 'app.html');
 const APP_URI = 'ui://screen-snip/app.html';
 const MAX_CAPTURES = 20;

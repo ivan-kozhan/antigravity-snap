@@ -2,7 +2,9 @@
 param(
     [string]$Target = (Join-Path $env:USERPROFILE '.gemini\config\plugins\screen-snip')
 )
-Get-Process -Name 'snip-hotkey' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+foreach ($procName in @('ScreenSnip', 'snip-hotkey')) {
+    Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
 Start-Sleep -Milliseconds 300
 
 if (Test-Path $Target) {

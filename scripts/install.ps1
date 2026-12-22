@@ -22,11 +22,13 @@ if ((Test-Path "$here\plugin.json") -and (Test-Path "$here\bin\snip-capture.exe"
 }
 
 # Stop running hotkey helper so binaries are not locked
-Get-Process -Name 'snip-hotkey' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+foreach ($procName in @('ScreenSnip', 'snip-hotkey')) {
+    Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
 Start-Sleep -Milliseconds 300
 
 New-Item -ItemType Directory -Force -Path $Target | Out-Null
-foreach ($item in @('plugin.json', 'mcp_config.json', 'README.md', 'LICENSE', 'start-standalone.cmd', 'bin', 'server', 'ui', 'skills', 'assets')) {
+foreach ($item in @('ScreenSnip.exe', 'plugin.json', 'mcp_config.json', 'README.md', 'LICENSE', 'start-standalone.cmd', 'bin', 'server', 'ui', 'skills', 'assets')) {
     $srcPath = Join-Path $pkg $item
     if (Test-Path $srcPath) {
         $dst = Join-Path $Target $item

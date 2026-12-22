@@ -11,10 +11,7 @@ Your screenshot lands directly in **Antigravity, DeepSeek Harness, Claude, Curso
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-0ea5e9?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 / 11" />
   <img src="https://img.shields.io/badge/node-%3E%3D18-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 18+" />
   <img src="https://img.shields.io/badge/MCP-stdio%20server-2563eb?style=flat-square" alt="MCP Server" />
-<<<<<<< HEAD
-=======
   <img src="https://img.shields.io/badge/version-1.1.0-1e293b?style=flat-square" alt="Version 1.1.0" />
->>>>>>> 5ae87c86f9f6a6eb8f9b3d719bf5a80f61b1e9fb
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-10b981?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -93,29 +90,29 @@ With **Screen Snip**:
 ## Install
 
 > [!NOTE]
-> **Requirements:** Windows 10 / 11 and [Node.js](https://nodejs.org) 18+.
+> **Requirements:** Windows 10 / 11. Standalone capture (`Alt + A`) requires **zero Node.js**. [Node.js](https://nodejs.org) 18+ is only needed for MCP integrations (Antigravity, DeepSeek Harness, Claude Desktop, Cursor, Windsurf).
 
-### Option 1: Release package (recommended)
+### Option 1: Windows Installer (recommended)
+
+1. Download the latest **`ScreenSnip-Setup-vX.X.X.exe`** from [Releases](https://github.com/shdajshdjk/antigravity-screen-snip/releases).
+2. Run the per-user installer (no administrator / UAC prompt required).
+3. Choose which detected AI desktop apps to integrate, optionally enable Start with Windows, and press **`Alt + A`** anywhere.
+4. You can manage AI integrations anytime from the tray icon (**AI Integrations...**) or the Start Menu (**Configure AI Integrations**).
+
+### Option 2: Portable release package
 
 1. Download the latest `screen-snip-vX.X.X-windows.zip` from [Releases](https://github.com/shdajshdjk/antigravity-screen-snip/releases).
-2. Unzip and double-click **`install.cmd`** (installs for Antigravity and auto-configures **DeepSeek Harness** if detected).
+2. Unzip and double-click **`ScreenSnip.exe`** for standalone mode, or **`install.cmd`** to install for Antigravity and DeepSeek Harness.
 3. Restart Antigravity or DeepSeek Harness, then press **`Alt + A`**.
 
-### Option 2: Build from source
+### Option 3: Build from source
 
-Download this repository (**Code** → **Download ZIP**), unzip, and double-click **`install.cmd`**. The script compiles the native helpers, bundles the MCP server, and installs everything automatically.
-
-### Option 3: Standalone mode (Claude, Cursor, web ChatGPT / Gemini, etc.)
-
-Use Screen Snip with any desktop or browser AI app without an MCP host:
-
-1. Unzip the release package and double-click **`start-standalone.cmd`** to launch the tray helper.
-2. Right-click the blue tray icon → **Paste Target** → choose **Auto-detect AI window** or **Active window (universal / web AI)**.
-3. Press **`Alt + A`** anytime to snip, annotate, and auto-paste.
+Download this repository (**Code** → **Download ZIP**), unzip, and double-click **`install.cmd`** (or run `scripts\build-installer.ps1` with Inno Setup 6 to build the `.exe` installer).
 
 ### Uninstall
 
-Double-click **`uninstall.cmd`**, then restart Antigravity / DeepSeek Harness.
+- **Installer:** Uninstall **Screen Snip** from Windows **Settings → Apps → Installed apps** (automatically removes MCP registrations and asks before deleting saved screenshots).
+- **Portable:** Double-click **`uninstall.cmd`**, then restart Antigravity / DeepSeek Harness.
 
 ---
 

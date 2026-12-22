@@ -16,39 +16,73 @@ $csc = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $csc) { throw '.NET Framework 4 compiler csc.exe not found' }
 
-# 2. Install npm dependencies
-Step 'npm install'
-& npm.cmd install --no-audit --no-fund
-if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
+# Read version metadata from plugin.json
+$pluginMeta = Get-Content (Join-Path $repo 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$appVersion = $pluginMeta.version
+$appProduct = if ($pluginMeta.displayName) { $pluginMeta.displayName } else { 'Screen Snip' }
+
+# Ensure icon exists
+$iconPath = Join-Path $repo 'assets\logo.ico'
+if (-not (Test-Path $iconPath)) {
+    Step 'generate assets\logo.ico'
+    & (Join-Path $repo 'scripts\generate-icon.ps1') -OutPath $iconPath
+}
+
+# 2. Install npm dependencies if missing
+if (-not (Test-Path (Join-Path $repo 'node_modules'))) {
+    Step 'npm install'
+    & npm.cmd install --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw 'npm install failed' }
+}
 
 # 3. Prepare output directory
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force -Path "$out\bin", "$out\server", "$out\ui\dist" | Out-Null
 
-# 4. Compile native helpers
-Step 'compile snip-capture.exe'
-$captureSources = Get-ChildItem "$repo\src\capture\*.cs" | ForEach-Object { $_.FullName }
-& $csc /nologo /optimize+ /target:winexe "/out:$out\bin\snip-capture.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll $captureSources
-if ($LASTEXITCODE -ne 0) { throw 'compile snip-capture.exe failed' }
+# 4. Generate temporary AssemblyInfo.cs with version metadata
+$asmInfoPath = Join-Path $env:TEMP ("ScreenSnip_AssemblyInfo_" + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.cs')
+$asmInfo = @"
+using System.Reflection;
+[assembly: AssemblyTitle("$appProduct")]
+[assembly: AssemblyProduct("$appProduct")]
+[assembly: AssemblyVersion("$appVersion.0")]
+[assembly: AssemblyFileVersion("$appVersion.0")]
+"@
+[System.IO.File]::WriteAllText($asmInfoPath, $asmInfo, (New-Object System.Text.UTF8Encoding($false)))
 
-Step 'compile snip-hotkey.exe'
-& $csc /nologo /optimize+ /target:winexe "/out:$out\bin\snip-hotkey.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "$repo\src\SnipHotkey.cs"
-if ($LASTEXITCODE -ne 0) { throw 'compile snip-hotkey.exe failed' }
+try {
+    # 5. Compile native binaries
+    Step 'compile bin\snip-capture.exe'
+    $captureSources = @(Get-ChildItem "$repo\src\capture\*.cs" | ForEach-Object { $_.FullName })
+    $captureSources += $asmInfoPath
+    & $csc /nologo /optimize+ /target:winexe "/win32icon:$iconPath" "/out:$out\bin\snip-capture.exe" `
+        /r:System.Windows.Forms.dll /r:System.Drawing.dll $captureSources
+    if ($LASTEXITCODE -ne 0) { throw 'compile snip-capture.exe failed' }
 
-# 5. Build side-panel UI
+    Step 'compile ScreenSnip.exe'
+    & $csc /nologo /optimize+ /target:winexe "/win32icon:$iconPath" "/out:$out\ScreenSnip.exe" `
+        /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
+        "$repo\src\SnipHotkey.cs" "$repo\src\IntegrationsManager.cs" "$repo\src\IntegrationsDialog.cs" $asmInfoPath
+    if ($LASTEXITCODE -ne 0) { throw 'compile ScreenSnip.exe failed' }
+}
+finally {
+    if (Test-Path $asmInfoPath) { Remove-Item $asmInfoPath -Force -ErrorAction SilentlyContinue }
+}
+
+# 6. Build side-panel UI
 Step 'build UI'
 & node ui/build.mjs
 if ($LASTEXITCODE -ne 0) { throw 'UI build failed' }
 Copy-Item "$repo\ui\dist\app.html" "$out\ui\dist\app.html" -Force
 
-# 6. Bundle MCP server into one file (no node_modules needed at runtime)
+# 7. Bundle MCP server into one file (no node_modules needed at runtime)
 Step 'bundle MCP server'
 & node "$repo\node_modules\esbuild\bin\esbuild" "$repo\server\index.mjs" --bundle --platform=node --format=esm --target=node18 `
     "--outfile=$out\server\index.mjs" `
     "--banner:js=import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);"
 if ($LASTEXITCODE -ne 0) { throw 'server bundle failed' }
 
-# 7. Copy static files
+# 8. Copy static files
 Step 'copy files'
 foreach ($f in @('plugin.json', 'mcp_config.json', 'README.md', 'LICENSE')) {
     Copy-Item "$repo\$f" "$out\$f" -Force
@@ -62,4 +96,4 @@ Copy-Item "$repo\uninstall.cmd" "$out\uninstall.cmd" -Force
 Copy-Item "$repo\start-standalone.cmd" "$out\start-standalone.cmd" -Force
 
 Write-Host ''
-Write-Host "Build done: $out" -ForegroundColor Green
+Write-Host "Build done: $out (v$appVersion)" -ForegroundColor Green
