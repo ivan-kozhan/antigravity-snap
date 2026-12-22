@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>ScreenSnip.Tests</RootNamespace>
+    <AssemblyName>ScreenSnip.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ScreenSnip.Core\ScreenSnip.Core.csproj" />
+  </ItemGroup>
+</Project>

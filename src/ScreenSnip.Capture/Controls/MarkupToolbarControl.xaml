@@ -1,0 +1,292 @@
+<UserControl x:Class="ScreenSnip.Capture.Controls.MarkupToolbarControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True"
+             Cursor="Arrow">
+    <UserControl.Resources>
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#EB0F172A" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#DC334155" />
+        <SolidColorBrush x:Key="DividerBrush" Color="#8C334155" />
+        <SolidColorBrush x:Key="IconDefaultBrush" Color="#E2E8F0" />
+        <SolidColorBrush x:Key="IconDisabledBrush" Color="#5AE2E8F0" />
+        <SolidColorBrush x:Key="HoverBackgroundBrush" Color="#2DFFFFFF" />
+        <SolidColorBrush x:Key="ActiveBackgroundBrush" Color="#4038BDF8" />
+        <SolidColorBrush x:Key="ActiveBorderBrush" Color="#C838BDF8" />
+        <SolidColorBrush x:Key="ActiveForegroundBrush" Color="#38BDF8" />
+
+        <Style x:Key="ToolbarIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{StaticResource IconDefaultBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBackgroundBrush}" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{StaticResource IconDisabledBrush}" />
+                                <Setter TargetName="Bd" Property="Background" Value="Transparent" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolToggleButtonStyle" TargetType="ToggleButton">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Foreground" Value="{StaticResource IconDefaultBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBackgroundBrush}" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource ActiveBackgroundBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource ActiveBorderBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource ActiveForegroundBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CancelIconButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarIconButtonStyle}">
+            <Setter Property="Foreground" Value="#CBD5E1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="Transparent"
+                                CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#D7EF4444" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ConfirmIconButtonStyle" TargetType="Button" BasedOn="{StaticResource ToolbarIconButtonStyle}">
+            <Setter Property="Foreground" Value="#4ADE80" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="#3722C55E"
+                                BorderBrush="#B422C55E"
+                                BorderThickness="1"
+                                CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#DC22C55E" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SizeToggleButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource ToolToggleButtonStyle}">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#CBD5E1" />
+        </Style>
+
+        <Style x:Key="ToolbarDividerStyle" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Margin" Value="5,0" />
+            <Setter Property="Background" Value="{StaticResource DividerBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Main floating toolbar -->
+        <Border x:Name="MainBarBorder"
+                Grid.Row="0"
+                HorizontalAlignment="Left"
+                Background="{StaticResource PanelBackgroundBrush}"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="7"
+                Padding="6,5">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.45" Color="#000000" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Annotation tools (Segoe Fluent Icons / Segoe MDL2 Assets) -->
+                <ToggleButton x:Name="BtnArrow"
+                              Style="{StaticResource ToolToggleButtonStyle}"
+                              Content="&#xE8AD;"
+                              ToolTip="Arrow (A)"
+                              Click="OnToolClick"
+                              Tag="Arrow" />
+                <ToggleButton x:Name="BtnRect"
+                              Style="{StaticResource ToolToggleButtonStyle}"
+                              Content="&#xE739;"
+                              ToolTip="Rectangle (R)"
+                              Click="OnToolClick"
+                              Tag="Rect" />
+                <ToggleButton x:Name="BtnPen"
+                              Style="{StaticResource ToolToggleButtonStyle}"
+                              Content="&#xE70F;"
+                              ToolTip="Pen (P)"
+                              Click="OnToolClick"
+                              Tag="Pen" />
+                <ToggleButton x:Name="BtnText"
+                              Style="{StaticResource ToolToggleButtonStyle}"
+                              Content="&#xE8D2;"
+                              ToolTip="Text (T)"
+                              Click="OnToolClick"
+                              Tag="Text" />
+                <ToggleButton x:Name="BtnMosaic"
+                              Style="{StaticResource ToolToggleButtonStyle}"
+                              Content="&#xF0E2;"
+                              ToolTip="Mosaic (B)"
+                              Click="OnToolClick"
+                              Tag="Mosaic" />
+
+                <Border Style="{StaticResource ToolbarDividerStyle}" />
+
+                <!-- History actions -->
+                <Button x:Name="BtnUndo"
+                        Style="{StaticResource ToolbarIconButtonStyle}"
+                        Content="&#xE7A7;"
+                        ToolTip="Undo (Ctrl+Z)"
+                        Click="OnUndoClick" />
+                <Button x:Name="BtnRedo"
+                        Style="{StaticResource ToolbarIconButtonStyle}"
+                        Content="&#xE7A6;"
+                        ToolTip="Redo (Ctrl+Y)"
+                        Click="OnRedoClick" />
+
+                <Border Style="{StaticResource ToolbarDividerStyle}" />
+
+                <!-- Confirm / Cancel actions -->
+                <Button x:Name="BtnCancel"
+                        Style="{StaticResource CancelIconButtonStyle}"
+                        Content="&#xE711;"
+                        ToolTip="Cancel (Esc)"
+                        Click="OnCancelClick" />
+                <Button x:Name="BtnConfirm"
+                        Style="{StaticResource ConfirmIconButtonStyle}"
+                        Content="&#xE73E;"
+                        ToolTip="Done (Enter)"
+                        Click="OnConfirmClick" />
+            </StackPanel>
+        </Border>
+
+        <!-- Spacer between main bar and sub bar -->
+        <Border x:Name="BarSpacer" Grid.Row="1" Height="6" Visibility="Collapsed" />
+
+        <!-- Sub-bar (stroke size + color palette) -->
+        <Border x:Name="SubBarBorder"
+                Grid.Row="2"
+                HorizontalAlignment="Left"
+                Background="{StaticResource PanelBackgroundBrush}"
+                BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="7"
+                Padding="6,4"
+                Visibility="Collapsed">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.4" Color="#000000" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ToggleButton x:Name="BtnSizeSmall"
+                              Style="{StaticResource SizeToggleButtonStyle}"
+                              Content="S"
+                              ToolTip="Small"
+                              Click="OnSizeClick"
+                              Tag="Small" />
+                <ToggleButton x:Name="BtnSizeMedium"
+                              Style="{StaticResource SizeToggleButtonStyle}"
+                              Content="M"
+                              ToolTip="Medium"
+                              Click="OnSizeClick"
+                              Tag="Medium" />
+                <ToggleButton x:Name="BtnSizeLarge"
+                              Style="{StaticResource SizeToggleButtonStyle}"
+                              Content="L"
+                              ToolTip="Large"
+                              Click="OnSizeClick"
+                              Tag="Large" />
+
+                <Border x:Name="SubBarDivider"
+                        Style="{StaticResource ToolbarDividerStyle}"
+                        Height="18" />
+
+                <StackPanel x:Name="ColorSwatchesPanel"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

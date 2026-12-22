@@ -10,16 +10,13 @@ function Step($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     throw 'Node.js not found. Please install Node.js 18+ from https://nodejs.org'
 }
-$csc = @(
-    "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe",
-    "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $csc) { throw '.NET Framework 4 compiler csc.exe not found' }
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    throw '.NET SDK not found. Please install .NET 10 SDK from https://dotnet.microsoft.com'
+}
 
 # Read version metadata from plugin.json
 $pluginMeta = Get-Content (Join-Path $repo 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $appVersion = $pluginMeta.version
-$appProduct = if ($pluginMeta.displayName) { $pluginMeta.displayName } else { 'Screen Snip' }
 
 # Ensure icon exists
 $iconPath = Join-Path $repo 'assets\logo.ico'
@@ -39,50 +36,39 @@ if (-not (Test-Path (Join-Path $repo 'node_modules'))) {
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force -Path "$out\bin", "$out\server", "$out\ui\dist" | Out-Null
 
-# 4. Generate temporary AssemblyInfo.cs with version metadata
-$asmInfoPath = Join-Path $env:TEMP ("ScreenSnip_AssemblyInfo_" + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.cs')
-$asmInfo = @"
-using System.Reflection;
-[assembly: AssemblyTitle("$appProduct")]
-[assembly: AssemblyProduct("$appProduct")]
-[assembly: AssemblyVersion("$appVersion.0")]
-[assembly: AssemblyFileVersion("$appVersion.0")]
-"@
-[System.IO.File]::WriteAllText($asmInfoPath, $asmInfo, (New-Object System.Text.UTF8Encoding($false)))
+# 4. Publish WPF .NET projects
+Step 'publish bin\snip-capture.exe'
+& dotnet publish "$repo\src\ScreenSnip.Capture\ScreenSnip.Capture.csproj" `
+    -c Release `
+    -o "$out\bin" `
+    "-p:Version=$appVersion" `
+    "-p:DebugSymbols=false" `
+    "-p:DebugType=None"
+if ($LASTEXITCODE -ne 0) { throw 'publish snip-capture.exe failed' }
 
-try {
-    # 5. Compile native binaries
-    Step 'compile bin\snip-capture.exe'
-    $captureSources = @(Get-ChildItem "$repo\src\capture\*.cs" | ForEach-Object { $_.FullName })
-    $captureSources += $asmInfoPath
-    & $csc /nologo /optimize+ /target:winexe "/win32icon:$iconPath" "/out:$out\bin\snip-capture.exe" `
-        /r:System.Windows.Forms.dll /r:System.Drawing.dll $captureSources
-    if ($LASTEXITCODE -ne 0) { throw 'compile snip-capture.exe failed' }
+Step 'publish ScreenSnip.exe'
+& dotnet publish "$repo\src\ScreenSnip\ScreenSnip.csproj" `
+    -c Release `
+    -o "$out" `
+    "-p:Version=$appVersion" `
+    "-p:DebugSymbols=false" `
+    "-p:DebugType=None"
+if ($LASTEXITCODE -ne 0) { throw 'publish ScreenSnip.exe failed' }
 
-    Step 'compile ScreenSnip.exe'
-    & $csc /nologo /optimize+ /target:winexe "/win32icon:$iconPath" "/out:$out\ScreenSnip.exe" `
-        /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll `
-        "$repo\src\SnipHotkey.cs" "$repo\src\IntegrationsManager.cs" "$repo\src\IntegrationsDialog.cs" $asmInfoPath
-    if ($LASTEXITCODE -ne 0) { throw 'compile ScreenSnip.exe failed' }
-}
-finally {
-    if (Test-Path $asmInfoPath) { Remove-Item $asmInfoPath -Force -ErrorAction SilentlyContinue }
-}
-
-# 6. Build side-panel UI
+# 5. Build side-panel UI
 Step 'build UI'
 & node ui/build.mjs
 if ($LASTEXITCODE -ne 0) { throw 'UI build failed' }
 Copy-Item "$repo\ui\dist\app.html" "$out\ui\dist\app.html" -Force
 
-# 7. Bundle MCP server into one file (no node_modules needed at runtime)
+# 6. Bundle MCP server into one file (no node_modules needed at runtime)
 Step 'bundle MCP server'
 & node "$repo\node_modules\esbuild\bin\esbuild" "$repo\server\index.mjs" --bundle --platform=node --format=esm --target=node18 `
     "--outfile=$out\server\index.mjs" `
     "--banner:js=import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);"
 if ($LASTEXITCODE -ne 0) { throw 'server bundle failed' }
 
-# 8. Copy static files
+# 7. Copy static files
 Step 'copy files'
 foreach ($f in @('plugin.json', 'mcp_config.json', 'README.md', 'LICENSE')) {
     Copy-Item "$repo\$f" "$out\$f" -Force

@@ -2,6 +2,9 @@ node_modules/
 dist/
 ui/dist/
 bin/
+obj/
+.vs/
+*.user
 *.exe
 *.zip
 .DS_Store

@@ -1,0 +1,109 @@
+<Window x:Class="ScreenSnip.Windows.IntegrationsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Screen Snip — AI Integrations"
+        Width="480"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True"
+        Background="#F8FAFC"
+        FontFamily="Segoe UI"
+        FontSize="13"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <TextBlock Grid.Row="0"
+                   TextWrapping="Wrap"
+                   Foreground="#0F172A"
+                   Margin="0,0,0,12"
+                   LineHeight="19">
+            Screen Snip works standalone anywhere via <Bold>Alt + A</Bold>.
+            <LineBreak />
+            Check the AI desktop apps below to configure MCP integration:
+        </TextBlock>
+
+        <!-- Node.js status banner -->
+        <Border x:Name="NodeOkBanner"
+                Grid.Row="1"
+                Visibility="Collapsed"
+                Background="#F0FDF4"
+                BorderBrush="#BBF7D0"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,8"
+                Margin="0,0,0,14">
+            <TextBlock x:Name="NodeOkText"
+                       Foreground="#15803D"
+                       TextWrapping="Wrap" />
+        </Border>
+
+        <Border x:Name="NodeWarnBanner"
+                Grid.Row="1"
+                Visibility="Collapsed"
+                Background="#FFF7ED"
+                BorderBrush="#FDBA74"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="10,8"
+                Margin="0,0,0,14">
+            <TextBlock Foreground="#9A3412" TextWrapping="Wrap">
+                Node.js 18+ not detected — required for MCP integrations (standalone capture still works). Download from
+                <Hyperlink NavigateUri="https://nodejs.org"
+                           RequestNavigate="OnNodeLinkNavigate"
+                           Foreground="#B45309">nodejs.org</Hyperlink>
+            </TextBlock>
+        </Border>
+
+        <!-- Supported AI Hosts -->
+        <Border Grid.Row="2"
+                Background="White"
+                BorderBrush="#E2E8F0"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14,12"
+                Margin="0,0,0,16">
+            <StackPanel>
+                <TextBlock Text="Supported AI Hosts"
+                           FontWeight="SemiBold"
+                           Foreground="#334155"
+                           Margin="0,0,0,10" />
+                <StackPanel x:Name="HostsPanel" />
+            </StackPanel>
+        </Border>
+
+        <!-- Footer buttons -->
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right">
+            <Button Content="Apply"
+                    Width="92"
+                    Height="32"
+                    Margin="0,0,10,0"
+                    IsDefault="True"
+                    Background="#0EA5E9"
+                    Foreground="White"
+                    BorderThickness="0"
+                    FontWeight="SemiBold"
+                    Cursor="Hand"
+                    Click="OnApplyClick" />
+            <Button Content="Close"
+                    Width="92"
+                    Height="32"
+                    IsCancel="True"
+                    Background="White"
+                    Foreground="#334155"
+                    BorderBrush="#CBD5E1"
+                    BorderThickness="1"
+                    Cursor="Hand" />
+        </StackPanel>
+    </Grid>
+</Window>

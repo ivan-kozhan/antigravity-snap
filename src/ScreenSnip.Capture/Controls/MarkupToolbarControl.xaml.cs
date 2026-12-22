@@ -1,0 +1,184 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using ScreenSnip.Capture.Models;
+using DrawingColor = System.Drawing.Color;
+using WpfBrushes = System.Windows.Media.Brushes;
+using WpfColor = System.Windows.Media.Color;
+using WpfUserControl = System.Windows.Controls.UserControl;
+
+namespace ScreenSnip.Capture.Controls;
+
+public partial class MarkupToolbarControl : WpfUserControl
+{
+    private readonly List<(DrawingColor Color, Border RingBorder, System.Windows.Controls.Button Button)> _swatches = [];
+
+    public event Action<MarkupTool>? ToolToggled;
+    public event Action<StrokeSize>? SizeSelected;
+    public event Action<DrawingColor>? ColorSelected;
+    public event Action? UndoClicked;
+    public event Action? RedoClicked;
+    public event Action? CancelClicked;
+    public event Action? ConfirmClicked;
+
+    public MarkupToolbarControl()
+    {
+        InitializeComponent();
+        BuildColorSwatches();
+
+        // Prevent clicks on the toolbar from bubbling to the overlay canvas
+        MouseDown += (_, e) => e.Handled = true;
+        MouseUp += (_, e) => e.Handled = true;
+    }
+
+    private void BuildColorSwatches()
+    {
+        ColorSwatchesPanel.Children.Clear();
+        _swatches.Clear();
+
+        for (int i = 0; i < MarkupStyle.Palette.Length; i++)
+        {
+            DrawingColor color = MarkupStyle.Palette[i];
+            string name = i < MarkupStyle.PaletteNames.Length ? MarkupStyle.PaletteNames[i] : "Color";
+            WpfColor wpfColor = MarkupStyle.ToWpfColor(color);
+
+            var dot = new Ellipse
+            {
+                Width = 14,
+                Height = 14,
+                Fill = new SolidColorBrush(wpfColor),
+                Stroke = MarkupStyle.IsDarkColor(color)
+                    ? new SolidColorBrush(WpfColor.FromArgb(170, 148, 163, 184))
+                    : WpfBrushes.Transparent,
+                StrokeThickness = MarkupStyle.IsDarkColor(color) ? 1.0 : 0.0,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = System.Windows.VerticalAlignment.Center
+            };
+
+            var ring = new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(11),
+                BorderThickness = new Thickness(1.8),
+                BorderBrush = WpfBrushes.Transparent,
+                Child = dot
+            };
+
+            var btn = new System.Windows.Controls.Button
+            {
+                Width = 22,
+                Height = 22,
+                Margin = new Thickness(2.5, 0, 2.5, 0),
+                Padding = new Thickness(0),
+                Background = WpfBrushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Focusable = false,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = name,
+                Content = ring,
+                Tag = color
+            };
+
+            // Minimal template so default WPF button chrome never appears
+            var template = new ControlTemplate(typeof(System.Windows.Controls.Button));
+            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+            template.VisualTree = presenter;
+            btn.Template = template;
+
+            btn.MouseEnter += (_, _) =>
+            {
+                if (ring.Tag is not true)
+                {
+                    ring.BorderBrush = new SolidColorBrush(WpfColor.FromArgb(160, 255, 255, 255));
+                }
+            };
+            btn.MouseLeave += (_, _) =>
+            {
+                if (ring.Tag is not true)
+                {
+                    ring.BorderBrush = WpfBrushes.Transparent;
+                }
+            };
+            btn.Click += (_, _) => ColorSelected?.Invoke(color);
+
+            ColorSwatchesPanel.Children.Add(btn);
+            _swatches.Add((color, ring, btn));
+        }
+    }
+
+    public void UpdateState(
+        MarkupTool activeTool,
+        DrawingColor activeColor,
+        StrokeSize activeSize,
+        bool canUndo,
+        bool canRedo,
+        bool placedAbove)
+    {
+        BtnArrow.IsChecked = activeTool == MarkupTool.Arrow;
+        BtnRect.IsChecked = activeTool == MarkupTool.Rect;
+        BtnPen.IsChecked = activeTool == MarkupTool.Pen;
+        BtnText.IsChecked = activeTool == MarkupTool.Text;
+        BtnMosaic.IsChecked = activeTool == MarkupTool.Mosaic;
+
+        BtnUndo.IsEnabled = canUndo;
+        BtnRedo.IsEnabled = canRedo;
+
+        bool subVisible = activeTool != MarkupTool.None;
+        bool showColors = activeTool != MarkupTool.None && activeTool != MarkupTool.Mosaic;
+
+        SubBarBorder.Visibility = subVisible ? Visibility.Visible : Visibility.Collapsed;
+        BarSpacer.Visibility = subVisible ? Visibility.Visible : Visibility.Collapsed;
+        SubBarDivider.Visibility = showColors ? Visibility.Visible : Visibility.Collapsed;
+        ColorSwatchesPanel.Visibility = showColors ? Visibility.Visible : Visibility.Collapsed;
+
+        // Stack sub-bar above main bar when toolbar is placed above the selection
+        if (placedAbove && subVisible)
+        {
+            Grid.SetRow(SubBarBorder, 0);
+            Grid.SetRow(BarSpacer, 1);
+            Grid.SetRow(MainBarBorder, 2);
+        }
+        else
+        {
+            Grid.SetRow(MainBarBorder, 0);
+            Grid.SetRow(BarSpacer, 1);
+            Grid.SetRow(SubBarBorder, 2);
+        }
+
+        BtnSizeSmall.IsChecked = activeSize == StrokeSize.Small;
+        BtnSizeMedium.IsChecked = activeSize == StrokeSize.Medium;
+        BtnSizeLarge.IsChecked = activeSize == StrokeSize.Large;
+
+        foreach (var (color, ring, _) in _swatches)
+        {
+            bool isActive = color.ToArgb() == activeColor.ToArgb();
+            ring.Tag = isActive;
+            ring.BorderBrush = isActive ? WpfBrushes.White : WpfBrushes.Transparent;
+        }
+    }
+
+    private void OnToolClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton btn && btn.Tag is string tag && Enum.TryParse(tag, out MarkupTool tool))
+        {
+            ToolToggled?.Invoke(tool);
+        }
+    }
+
+    private void OnSizeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton btn && btn.Tag is string tag && Enum.TryParse(tag, out StrokeSize size))
+        {
+            SizeSelected?.Invoke(size);
+        }
+    }
+
+    private void OnUndoClick(object sender, RoutedEventArgs e) => UndoClicked?.Invoke();
+    private void OnRedoClick(object sender, RoutedEventArgs e) => RedoClicked?.Invoke();
+    private void OnCancelClick(object sender, RoutedEventArgs e) => CancelClicked?.Invoke();
+    private void OnConfirmClick(object sender, RoutedEventArgs e) => ConfirmClicked?.Invoke();
+}
