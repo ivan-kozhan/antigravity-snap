@@ -122,11 +122,11 @@ try
     Assert(ChatPasteHelper.FormatNotesBlock(["[#A1B] first", null, "  ", "[#C2D] second\r\n"]) == "[#A1B] first\n[#C2D] second",
         "FormatNotesBlock should join single-line notes with single newline");
     Assert(
-        ChatPasteHelper.FormatNotesBlock(["[#A1B]\n> line 1\n> line 2", "[#C2D] second"]) == "[#A1B]\n> line 1\n> line 2\n\n[#C2D] second",
-        "FormatNotesBlock should separate notes with blank line when any note is multi-line");
+        ChatPasteHelper.FormatNotesBlock(["[#A1B]\n> line 1\n> line 2", "[#C2D] second"]) == "[#A1B]\n> line 1\n> line 2\n[#C2D] second",
+        "FormatNotesBlock should join mixed single-line and multi-line notes with single newline");
     Assert(
-        ChatPasteHelper.FormatNotesBlock(["[#A1B]\n> a\n> b", "[#C2D]\n> c\n> d"]) == "[#A1B]\n> a\n> b\n\n[#C2D]\n> c\n> d",
-        "FormatNotesBlock should separate adjacent multi-line blockquotes with blank line");
+        ChatPasteHelper.FormatNotesBlock(["[#A1B]\n> a\n> b", "[#C2D]\n> c\n> d"]) == "[#A1B]\n> a\n> b\n[#C2D]\n> c\n> d",
+        "FormatNotesBlock should join adjacent multi-line blockquotes with single newline");
     Assert(ChatPasteHelper.FormatNotesBlock([null, "   "]) == null, "FormatNotesBlock should return null when all empty");
 
     string multiStdout = "{\"status\":\"ok\",\"path\":\"C:\\\\a_1.png\",\"captures\":[{\"path\":\"C:\\\\a_1.png\",\"width\":100,\"height\":50,\"tag\":\"#A1B\",\"note\":\"[#A1B] top\"},{\"path\":\"C:\\\\a_2.png\",\"width\":200,\"height\":80,\"tag\":\"#C2D\"}]}\n";

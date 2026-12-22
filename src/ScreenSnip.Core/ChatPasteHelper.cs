@@ -86,21 +86,15 @@ public static class ChatPasteHelper
     public static string? FormatNotesBlock(IEnumerable<string?> notes)
     {
         var blocks = new List<string>();
-        bool hasMultiLine = false;
         foreach (string? note in notes)
         {
             string? normalized = NormalizeNote(note);
             if (normalized != null)
             {
-                if (normalized.Contains('\n'))
-                {
-                    hasMultiLine = true;
-                }
                 blocks.Add(normalized);
             }
         }
-        if (blocks.Count == 0) return null;
-        return string.Join(hasMultiLine ? "\n\n" : "\n", blocks);
+        return blocks.Count > 0 ? string.Join("\n", blocks) : null;
     }
 
     public static List<CapturedItem> ParseCaptureResults(string? stdout)
