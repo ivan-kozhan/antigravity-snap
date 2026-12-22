@@ -655,7 +655,11 @@ public sealed class TrayHost : IDisposable
     {
         if (target == IntPtr.Zero || !NativeMethods.IsWindow(target)) return;
 
-        NativeMethods.ShowWindow(target, NativeMethods.IsIconic(target) ? NativeMethods.SW_RESTORE : NativeMethods.SW_SHOW);
+        if (NativeMethods.IsIconic(target))
+        {
+            NativeMethods.ShowWindowAsync(target, NativeMethods.SW_RESTORE);
+            Thread.Sleep(80);
+        }
 
         IntPtr fg = NativeMethods.GetForegroundWindow();
         uint fgThread = fg != IntPtr.Zero ? NativeMethods.GetWindowThreadProcessId(fg, out _) : 0;

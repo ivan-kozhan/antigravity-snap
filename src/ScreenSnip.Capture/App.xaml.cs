@@ -159,9 +159,34 @@ public partial class App : WpfApplication
 
                 foreach (IntPtr hWnd in hiddenWindows)
                 {
-                    NativeMethods.ShowWindow(hWnd, NativeMethods.SW_HIDE);
+                    NativeMethods.ShowWindowAsync(hWnd, NativeMethods.SW_MINIMIZE);
                 }
-                Thread.Sleep(delayMs > 0 ? Math.Min(delayMs, 15000) : 200);
+
+                // Wait for async minimize to take effect and DWM animation to settle before grabbing the screen
+                if (hiddenWindows.Count > 0)
+                {
+                    var sw = Stopwatch.StartNew();
+                    while (sw.ElapsedMilliseconds < 250)
+                    {
+                        bool allMinimized = true;
+                        foreach (IntPtr hWnd in hiddenWindows)
+                        {
+                            if (NativeMethods.IsWindow(hWnd) && !NativeMethods.IsIconic(hWnd))
+                            {
+                                allMinimized = false;
+                                break;
+                            }
+                        }
+                        if (allMinimized) break;
+                        Thread.Sleep(25);
+                    }
+                    int settleMs = delayMs > 0 ? Math.Min(delayMs, 15000) : 180;
+                    Thread.Sleep(settleMs);
+                }
+                else if (delayMs > 0)
+                {
+                    Thread.Sleep(Math.Min(delayMs, 15000));
+                }
             }
             else if (delayMs > 0)
             {
@@ -239,12 +264,22 @@ public partial class App : WpfApplication
             {
                 foreach (IntPtr hWnd in hiddenWindows)
                 {
-                    try { NativeMethods.ShowWindow(hWnd, NativeMethods.SW_SHOW); } catch { }
+                    try
+                    {
+                        if (NativeMethods.IsWindow(hWnd) && NativeMethods.IsIconic(hWnd))
+                        {
+                            NativeMethods.ShowWindowAsync(hWnd, NativeMethods.SW_RESTORE);
+                        }
+                    }
+                    catch { }
                 }
                 try
                 {
                     IntPtr target = hiddenWindows.Contains(prevForeground) ? prevForeground : hiddenWindows[0];
-                    NativeMethods.SetForegroundWindow(target);
+                    if (NativeMethods.IsWindow(target))
+                    {
+                        NativeMethods.SetForegroundWindow(target);
+                    }
                 }
                 catch { }
             }
