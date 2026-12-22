@@ -26,12 +26,14 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force -Path "$out\bin", "$out\server", "$out\ui\dist" | Out-Null
 
 # 4. Compile native helpers
-foreach ($name in @('SnipCapture', 'SnipHotkey')) {
-    $exe = if ($name -eq 'SnipCapture') { 'snip-capture.exe' } else { 'snip-hotkey.exe' }
-    Step "compile $exe"
-    & $csc /nologo /optimize+ /target:winexe "/out:$out\bin\$exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "$repo\src\$name.cs"
-    if ($LASTEXITCODE -ne 0) { throw "compile $exe failed" }
-}
+Step 'compile snip-capture.exe'
+$captureSources = Get-ChildItem "$repo\src\capture\*.cs" | ForEach-Object { $_.FullName }
+& $csc /nologo /optimize+ /target:winexe "/out:$out\bin\snip-capture.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll $captureSources
+if ($LASTEXITCODE -ne 0) { throw 'compile snip-capture.exe failed' }
+
+Step 'compile snip-hotkey.exe'
+& $csc /nologo /optimize+ /target:winexe "/out:$out\bin\snip-hotkey.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "$repo\src\SnipHotkey.cs"
+if ($LASTEXITCODE -ne 0) { throw 'compile snip-hotkey.exe failed' }
 
 # 5. Build side-panel UI
 Step 'build UI'
