@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace ScreenSnip.Core;
@@ -53,21 +54,53 @@ public static class ChatPasteHelper
         }
 
         string trimmedTag = (tag ?? string.Empty).Trim();
-        return trimmedTag.Length > 0 ? $"[{trimmedTag}] {normalized}" : normalized;
+        if (trimmedTag.Length == 0)
+        {
+            return normalized;
+        }
+
+        if (!normalized.Contains('\n'))
+        {
+            return $"[{trimmedTag}] {normalized}";
+        }
+
+        string[] lines = normalized.Split('\n');
+        var sb = new StringBuilder();
+        sb.Append('[').Append(trimmedTag).Append(']');
+        foreach (string line in lines)
+        {
+            sb.Append('\n');
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                sb.Append('>');
+            }
+            else
+            {
+                sb.Append("> ").Append(line);
+            }
+        }
+
+        return sb.ToString();
     }
 
     public static string? FormatNotesBlock(IEnumerable<string?> notes)
     {
-        var lines = new List<string>();
+        var blocks = new List<string>();
+        bool hasMultiLine = false;
         foreach (string? note in notes)
         {
             string? normalized = NormalizeNote(note);
             if (normalized != null)
             {
-                lines.Add(normalized);
+                if (normalized.Contains('\n'))
+                {
+                    hasMultiLine = true;
+                }
+                blocks.Add(normalized);
             }
         }
-        return lines.Count > 0 ? string.Join("\n", lines) : null;
+        if (blocks.Count == 0) return null;
+        return string.Join(hasMultiLine ? "\n\n" : "\n", blocks);
     }
 
     public static List<CapturedItem> ParseCaptureResults(string? stdout)

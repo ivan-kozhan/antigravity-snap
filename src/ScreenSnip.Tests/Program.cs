@@ -101,6 +101,15 @@ try
     Assert(ChatPasteHelper.FormatNoteWithTag("fix header", "#K7M") == "[#K7M] fix header", "FormatNoteWithTag should prefix [#TAG]");
     Assert(ChatPasteHelper.FormatNoteWithTag("no prefix", "") == "no prefix", "Empty tag should omit prefix");
     Assert(ChatPasteHelper.FormatNoteWithTag("   ", "#K7M") == null, "Empty note with tag should return null");
+    Assert(
+        ChatPasteHelper.FormatNoteWithTag("line 1\nline 2", "#K7M") == "[#K7M]\n> line 1\n> line 2",
+        "Multi-line FormatNoteWithTag should render as Markdown blockquote");
+    Assert(
+        ChatPasteHelper.FormatNoteWithTag("line 1\r\n   \r\n  indented", "#K7M") == "[#K7M]\n> line 1\n>\n>   indented",
+        "Multi-line FormatNoteWithTag should keep blank lines as bare > and preserve indentation");
+    Assert(
+        ChatPasteHelper.FormatNoteWithTag("line 1\nline 2", "") == "line 1\nline 2",
+        "Multi-line FormatNoteWithTag with empty tag should omit blockquote");
 
     Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\",\"note\":\"[#K7M] fix bug \\r\\nnow \"}\n") == "[#K7M] fix bug \nnow", "ParseCaptureNote should parse and normalize note");
     Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\"}\n") == null, "ParseCaptureNote without note should return null");
@@ -111,7 +120,13 @@ try
     Assert(uniqueTag != "#AAA" && uniqueTag != "#BBB", "GenerateUniqueNoteTag should avoid collisions");
 
     Assert(ChatPasteHelper.FormatNotesBlock(["[#A1B] first", null, "  ", "[#C2D] second\r\n"]) == "[#A1B] first\n[#C2D] second",
-        "FormatNotesBlock should join non-empty normalized notes");
+        "FormatNotesBlock should join single-line notes with single newline");
+    Assert(
+        ChatPasteHelper.FormatNotesBlock(["[#A1B]\n> line 1\n> line 2", "[#C2D] second"]) == "[#A1B]\n> line 1\n> line 2\n\n[#C2D] second",
+        "FormatNotesBlock should separate notes with blank line when any note is multi-line");
+    Assert(
+        ChatPasteHelper.FormatNotesBlock(["[#A1B]\n> a\n> b", "[#C2D]\n> c\n> d"]) == "[#A1B]\n> a\n> b\n\n[#C2D]\n> c\n> d",
+        "FormatNotesBlock should separate adjacent multi-line blockquotes with blank line");
     Assert(ChatPasteHelper.FormatNotesBlock([null, "   "]) == null, "FormatNotesBlock should return null when all empty");
 
     string multiStdout = "{\"status\":\"ok\",\"path\":\"C:\\\\a_1.png\",\"captures\":[{\"path\":\"C:\\\\a_1.png\",\"width\":100,\"height\":50,\"tag\":\"#A1B\",\"note\":\"[#A1B] top\"},{\"path\":\"C:\\\\a_2.png\",\"width\":200,\"height\":80,\"tag\":\"#C2D\"}]}\n";
