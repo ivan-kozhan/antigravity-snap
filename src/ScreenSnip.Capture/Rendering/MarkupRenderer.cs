@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.Drawing.Text;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Interop;
@@ -24,7 +25,29 @@ namespace ScreenSnip.Capture.Rendering;
 
 public static class MarkupRenderer
 {
+    private const float TagMarginBase = 8f;
+    private const float TagFontSizeBase = 13f;
+    private const float TagPadXBase = 8f;
+    private const float TagPadYBase = 4f;
+    private const float TagRadiusBase = 5f;
+    private const float TagBorderBase = 1.5f;
+
     private static readonly WpfFontFamily UiFontFamily = new("Segoe UI");
+    private static readonly WpfBrush TagBgBrush;
+    private static readonly WpfBrush TagTextBrush;
+    private static readonly WpfBrush TagBorderBrush;
+
+    static MarkupRenderer()
+    {
+        TagBgBrush = new WpfSolidBrush(WpfColor.FromArgb(220, 15, 23, 42));
+        TagBgBrush.Freeze();
+
+        TagTextBrush = new WpfSolidBrush(WpfColor.FromRgb(248, 250, 252));
+        TagTextBrush.Freeze();
+
+        TagBorderBrush = new WpfSolidBrush(WpfColor.FromArgb(210, 56, 189, 248));
+        TagBorderBrush.Freeze();
+    }
 
     public static BitmapSource CreateBitmapSource(Bitmap bitmap)
     {
@@ -63,7 +86,12 @@ public static class MarkupRenderer
         }
     }
 
-    public static Bitmap RenderExport(Bitmap screenBmp, Rectangle cropRect, IEnumerable<MarkupItem> items)
+    public static Bitmap RenderExport(
+        Bitmap screenBmp,
+        Rectangle cropRect,
+        IEnumerable<MarkupItem> items,
+        string? noteTag = null,
+        float dpiScale = 1.0f)
     {
         var result = new Bitmap(cropRect.Width, cropRect.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         using Graphics g = Graphics.FromImage(result);
@@ -75,7 +103,93 @@ public static class MarkupRenderer
 
         g.TranslateTransform(-cropRect.X, -cropRect.Y);
         RenderItems(g, screenBmp, items, null);
+
+        if (!string.IsNullOrWhiteSpace(noteTag))
+        {
+            g.ResetTransform();
+            RenderNoteTagGdi(g, noteTag.Trim(), dpiScale);
+        }
+
         return result;
+    }
+
+    private static void RenderNoteTagGdi(Graphics g, string noteTag, float dpiScale)
+    {
+        float scale = Math.Max(1.0f, dpiScale);
+        float margin = TagMarginBase * scale;
+        float fontSize = TagFontSizeBase * scale;
+        float padX = TagPadXBase * scale;
+        float padY = TagPadYBase * scale;
+        float radius = TagRadiusBase * scale;
+        float borderWidth = Math.Max(1.0f, TagBorderBase * scale);
+
+        SmoothingMode prevSmoothing = g.SmoothingMode;
+        TextRenderingHint prevTextHint = g.TextRenderingHint;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+
+        DrawingFontFamily family;
+        bool disposeFamily = false;
+        try
+        {
+            family = new DrawingFontFamily("Segoe UI");
+            disposeFamily = true;
+        }
+        catch
+        {
+            family = DrawingFontFamily.GenericSansSerif;
+        }
+
+        try
+        {
+            using var font = new Font(family, fontSize, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
+            using var format = new StringFormat(StringFormat.GenericTypographic)
+            {
+                FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces
+            };
+
+            SizeF textSize = g.MeasureString(noteTag, font, PointF.Empty, format);
+            float boxW = (float)Math.Ceiling(textSize.Width) + padX * 2f;
+            float boxH = (float)Math.Ceiling(textSize.Height) + padY * 2f;
+            var rect = new RectangleF(margin, margin, boxW, boxH);
+
+            using GraphicsPath pill = CreateRoundedRectPath(rect, radius);
+            using (var bgBrush = new DrawingSolidBrush(DrawingColor.FromArgb(220, 15, 23, 42)))
+            {
+                g.FillPath(bgBrush, pill);
+            }
+            using (var borderPen = new DrawingPen(DrawingColor.FromArgb(210, 56, 189, 248), borderWidth))
+            {
+                g.DrawPath(borderPen, pill);
+            }
+            using (var textBrush = new DrawingSolidBrush(DrawingColor.FromArgb(255, 248, 250, 252)))
+            {
+                g.DrawString(noteTag, font, textBrush, new PointF(rect.X + padX, rect.Y + padY), format);
+            }
+        }
+        finally
+        {
+            if (disposeFamily) family.Dispose();
+            g.SmoothingMode = prevSmoothing;
+            g.TextRenderingHint = prevTextHint;
+        }
+    }
+
+    private static GraphicsPath CreateRoundedRectPath(RectangleF rect, float radius)
+    {
+        float d = Math.Min(radius * 2f, Math.Min(rect.Width, rect.Height));
+        var path = new GraphicsPath();
+        if (d <= 0f)
+        {
+            path.AddRectangle(rect);
+            return path;
+        }
+        path.AddArc(rect.X, rect.Y, d, d, 180, 90);
+        path.AddArc(rect.Right - d, rect.Y, d, d, 270, 90);
+        path.AddArc(rect.Right - d, rect.Bottom - d, d, d, 0, 90);
+        path.AddArc(rect.X, rect.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     private static void RenderItemGdi(Graphics g, Bitmap screenBmp, MarkupItem? item)
@@ -537,6 +651,48 @@ public static class MarkupRenderer
             rect.Width * toDipX,
             rect.Height * toDipY);
         dc.DrawImage(src, dstRect);
+    }
+
+    public static Rect RenderNoteTagWpf(
+        DrawingContext dc,
+        Rect selDip,
+        string noteTag,
+        double toDipX,
+        double toDipY,
+        double pixelsPerDip,
+        float dpiScale)
+    {
+        if (string.IsNullOrWhiteSpace(noteTag)) return Rect.Empty;
+
+        double scale = Math.Max(1.0, dpiScale);
+        double avgScale = (toDipX + toDipY) * 0.5;
+        double emSize = TagFontSizeBase * scale * avgScale;
+        double padX = TagPadXBase * scale * toDipX;
+        double padY = TagPadYBase * scale * toDipY;
+        double marginX = TagMarginBase * scale * toDipX;
+        double marginY = TagMarginBase * scale * toDipY;
+        double radius = TagRadiusBase * scale * avgScale;
+        double borderThickness = Math.Max(1.0, TagBorderBase * scale * avgScale);
+
+        var formatted = new FormattedText(
+            noteTag.Trim(),
+            CultureInfo.CurrentUICulture,
+            System.Windows.FlowDirection.LeftToRight,
+            new Typeface(UiFontFamily, System.Windows.FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
+            emSize,
+            TagTextBrush,
+            pixelsPerDip);
+
+        double boxW = Math.Ceiling(formatted.Width) + padX * 2.0;
+        double boxH = Math.Ceiling(formatted.Height) + padY * 2.0;
+        var pillRect = new Rect(selDip.Left + marginX, selDip.Top + marginY, boxW, boxH);
+
+        var borderPen = new WpfPen(TagBorderBrush, borderThickness);
+        borderPen.Freeze();
+
+        dc.DrawRoundedRectangle(TagBgBrush, borderPen, pillRect, radius, radius);
+        dc.DrawText(formatted, new WpfPoint(pillRect.X + padX, pillRect.Y + padY));
+        return pillRect;
     }
 
     #endregion

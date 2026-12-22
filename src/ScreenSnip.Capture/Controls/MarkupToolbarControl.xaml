@@ -320,93 +320,41 @@
         <Border x:Name="NoteBarBorder"
                 Grid.Row="4"
                 HorizontalAlignment="Left"
-                Width="390"
+                Width="380"
                 Background="{StaticResource PanelBackgroundBrush}"
                 BorderBrush="{StaticResource PanelBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="7"
-                Padding="8,6"
+                Padding="10,7"
                 Visibility="Collapsed">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.4" Color="#000000" />
             </Border.Effect>
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Compact image number prefix box: [1] -->
-                <Border Grid.Column="0"
-                        VerticalAlignment="Top"
-                        Margin="0,0,8,0"
-                        Padding="5,2"
-                        CornerRadius="4"
-                        Background="#2838BDF8"
-                        BorderBrush="#6438BDF8"
-                        BorderThickness="1"
-                        ToolTip="Image number prefix (e.g. [1]). Use Up/Down or type a number; clear to omit.">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="["
-                                   FontFamily="Segoe UI"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Foreground="#7DD3FC"
-                                   VerticalAlignment="Center" />
-                        <TextBox x:Name="NoteNumberBox"
-                                 Text="1"
-                                 MinWidth="16"
-                                 MaxWidth="32"
-                                 MaxLength="3"
-                                 HorizontalContentAlignment="Center"
-                                 VerticalContentAlignment="Center"
-                                 FontFamily="Segoe UI"
-                                 FontSize="12"
-                                 FontWeight="SemiBold"
-                                 Foreground="#F8FAFC"
-                                 CaretBrush="#38BDF8"
-                                 SelectionBrush="#6638BDF8"
-                                 Background="Transparent"
-                                 BorderThickness="0"
-                                 Padding="1,0"
-                                 PreviewTextInput="OnNoteNumberPreviewTextInput"
-                                 PreviewKeyDown="OnNoteNumberPreviewKeyDown" />
-                        <TextBlock Text="]"
-                                   FontFamily="Segoe UI"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Foreground="#7DD3FC"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-                </Border>
-
-                <!-- Chat message text input -->
-                <Grid Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock x:Name="NotePlaceholder"
-                               Text="Add chat message… (Enter to paste, Shift+Enter for new line)"
-                               FontFamily="Segoe UI"
-                               FontSize="12"
-                               Foreground="#64748B"
-                               VerticalAlignment="Center"
-                               IsHitTestVisible="False"
-                               TextTrimming="CharacterEllipsis" />
-                    <TextBox x:Name="NoteTextBox"
-                             AcceptsReturn="True"
-                             TextWrapping="Wrap"
-                             VerticalScrollBarVisibility="Auto"
-                             MinHeight="20"
-                             MaxHeight="92"
-                             FontFamily="Segoe UI"
-                             FontSize="12.5"
-                             Foreground="#F8FAFC"
-                             CaretBrush="#38BDF8"
-                             SelectionBrush="#6638BDF8"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             Padding="0"
-                             PreviewKeyDown="OnNoteTextBoxPreviewKeyDown"
-                             TextChanged="OnNoteTextBoxTextChanged" />
-                </Grid>
+                <TextBlock x:Name="NotePlaceholder"
+                           Text="Add chat message… (Enter to paste, Shift+Enter for new line)"
+                           FontFamily="Segoe UI"
+                           FontSize="12"
+                           Foreground="#64748B"
+                           VerticalAlignment="Center"
+                           IsHitTestVisible="False"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBox x:Name="NoteTextBox"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         MinHeight="20"
+                         MaxHeight="92"
+                         FontFamily="Segoe UI"
+                         FontSize="12.5"
+                         Foreground="#F8FAFC"
+                         CaretBrush="#38BDF8"
+                         SelectionBrush="#6638BDF8"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         Padding="0"
+                         PreviewKeyDown="OnNoteTextBoxPreviewKeyDown"
+                         TextChanged="OnNoteTextBoxTextChanged" />
             </Grid>
         </Border>
     </Grid>

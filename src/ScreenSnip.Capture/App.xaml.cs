@@ -81,7 +81,6 @@ public partial class App : WpfApplication
         bool hideHost = false;
         string hideProcess = "antigravity";
         long hideHwndVal = 0;
-        int initialNoteNumber = 1;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -111,13 +110,6 @@ public partial class App : WpfApplication
                 if (long.TryParse(args[++i], out hideHwndVal) && hideHwndVal != 0)
                 {
                     hideHost = true;
-                }
-            }
-            else if (args[i] == "--note-number" && i + 1 < args.Length)
-            {
-                if (int.TryParse(args[++i], out int parsedNum) && parsedNum > 0)
-                {
-                    initialNoteNumber = parsedNum;
                 }
             }
             else if (args[i] == "--self-test")
@@ -208,7 +200,7 @@ public partial class App : WpfApplication
                 g.CopyFromScreen(virtualBounds.Left, virtualBounds.Top, 0, 0, virtualBounds.Size, CopyPixelOperation.SourceCopy);
             }
 
-            var overlay = new SnipOverlayWindow(screenBmp, virtualBounds, initialNoteNumber);
+            var overlay = new SnipOverlayWindow(screenBmp, virtualBounds);
             overlay.ShowDialog();
 
             if (!overlay.Captured || overlay.SelectedRect.Width < 5 || overlay.SelectedRect.Height < 5)
@@ -241,7 +233,6 @@ public partial class App : WpfApplication
             }
 
             string? note = string.IsNullOrEmpty(overlay.ChatNote) ? null : overlay.ChatNote;
-            int? noteNumber = overlay.ChatNoteNumber;
             var jsonOptions = new JsonSerializerOptions
             {
                 DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
@@ -254,8 +245,7 @@ public partial class App : WpfApplication
                 width = exported.Width,
                 height = exported.Height,
                 clipboard = copied,
-                note,
-                noteNumber
+                note
             }, jsonOptions));
             return 0;
         }

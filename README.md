@@ -138,7 +138,7 @@ Download this repository (**Code** → **Download ZIP**), unzip, and run:
 | `P` / `3` | Toggle **Freehand Pen** tool |
 | `T` / `4` | Toggle **Text** callout tool |
 | `B` / `5` | Toggle **Mosaic** blur tool (great for redacting API keys & secrets) |
-| `N` | Toggle **Chat Note** input with `[1]` image number prefix (pasted alongside the screenshot into your AI chat) |
+| `N` | Toggle **Chat Note** input (links note to screenshot via matching `#TAG` badge on the image and `[#TAG]` prefix in chat) |
 | `Ctrl + Z` | Undo last annotation |
 | `Ctrl + Y` or `Ctrl + Shift + Z` | Redo annotation |
 | `Enter` or `Ctrl + C` | Confirm capture, copy flattened PNG to clipboard, and auto-paste |

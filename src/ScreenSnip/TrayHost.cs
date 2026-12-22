@@ -74,8 +74,6 @@ public sealed class TrayHost : IDisposable
     private bool _autoPaste = true;
     private volatile bool _isCapturing;
     private IntPtr _lastKnownAiHwnd = IntPtr.Zero;
-    private int _nextNoteNumber = 1;
-    private DateTime _lastSnapUtc = DateTime.MinValue;
     private bool _disposed;
 
     private ToolStripMenuItem _snipItem = null!;
@@ -760,15 +758,8 @@ public sealed class TrayHost : IDisposable
         Directory.CreateDirectory(capturesDir);
         string outPath = Path.Combine(capturesDir, "hotkey_latest.png");
 
-        // Reset sequential image number after 2 minutes of inactivity
-        if (DateTime.UtcNow - _lastSnapUtc > TimeSpan.FromMinutes(2))
-        {
-            _nextNoteNumber = 1;
-        }
-        int noteNumberForSnap = _nextNoteNumber;
-
         var args = new StringBuilder();
-        args.Append("--out \"").Append(outPath).Append("\" --delay 0 --note-number ").Append(noteNumberForSnap);
+        args.Append("--out \"").Append(outPath).Append("\" --delay 0");
 
         var psi = new ProcessStartInfo
         {
@@ -793,9 +784,6 @@ public sealed class TrayHost : IDisposable
         if (exitCode != 0) return;
 
         string? chatNote = ChatPasteHelper.ParseCaptureNote(stdout);
-        int? usedNumber = ChatPasteHelper.ParseCaptureNoteNumber(stdout);
-        _lastSnapUtc = DateTime.UtcNow;
-        _nextNoteNumber = (usedNumber ?? noteNumberForSnap) + 1;
 
         if (_autoPaste && targetWindow != IntPtr.Zero && NativeMethods.IsWindow(targetWindow))
         {

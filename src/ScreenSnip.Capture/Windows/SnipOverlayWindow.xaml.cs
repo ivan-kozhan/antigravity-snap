@@ -46,6 +46,7 @@ public partial class SnipOverlayWindow : Window
     private readonly Rectangle _virtualBounds;
     private readonly Rectangle _primaryRelative;
     private readonly MarkupHistory _history = new();
+    private readonly string _noteTag = ChatPasteHelper.GenerateNoteTag();
 
     private OverlayState _state = OverlayState.Selecting;
     private bool _isDraggingSelection;
@@ -72,15 +73,15 @@ public partial class SnipOverlayWindow : Window
     private float _currentDpiScale = 1.0f;
     private bool _isNoteOpen;
 
+    private string? ActiveNoteTag => string.IsNullOrWhiteSpace(Toolbar.NoteText) ? null : _noteTag;
+
     public Rectangle SelectedRect { get; private set; } = Rectangle.Empty;
     public bool Captured { get; private set; }
-    public string ChatNote => ChatPasteHelper.FormatNoteWithNumber(Toolbar.NoteText, Toolbar.NoteNumberText) ?? string.Empty;
-    public int? ChatNoteNumber => int.TryParse(Toolbar.NoteNumberText.Trim(), out int n) && n > 0 ? n : null;
+    public string ChatNote => ChatPasteHelper.FormatNoteWithTag(Toolbar.NoteText, _noteTag) ?? string.Empty;
 
-    public SnipOverlayWindow(Bitmap screenBmp, Rectangle virtualBounds, int initialNoteNumber = 1)
+    public SnipOverlayWindow(Bitmap screenBmp, Rectangle virtualBounds)
     {
         InitializeComponent();
-        Toolbar.SetInitialNoteNumber(initialNoteNumber);
 
         _screenBmp = screenBmp;
         _virtualBounds = virtualBounds;
@@ -115,7 +116,11 @@ public partial class SnipOverlayWindow : Window
         Toolbar.NoteToggled += ToggleNoteBar;
         Toolbar.NoteConfirmRequested += ConfirmCapture;
         Toolbar.NoteEscapeRequested += CollapseNoteBar;
-        Toolbar.NoteTextChanged += UpdateToolbarStateAndPosition;
+        Toolbar.NoteTextChanged += () =>
+        {
+            UpdateToolbarStateAndPosition();
+            RedrawOverlay();
+        };
         Toolbar.CancelClicked += CancelCapture;
         Toolbar.ConfirmClicked += ConfirmCapture;
 
@@ -148,7 +153,7 @@ public partial class SnipOverlayWindow : Window
 
     public Bitmap CreateExportBitmap()
     {
-        return MarkupRenderer.RenderExport(_screenBmp, SelectedRect, _history.Items);
+        return MarkupRenderer.RenderExport(_screenBmp, SelectedRect, _history.Items, ActiveNoteTag, _currentDpiScale);
     }
 
     private double ToDipX => RootGrid.ActualWidth > 0 ? RootGrid.ActualWidth / _screenBmp.Width : 1.0;
@@ -171,6 +176,8 @@ public partial class SnipOverlayWindow : Window
         OverlayRenderer.ShowResizeHandles = _activeTool == MarkupTool.None;
         OverlayRenderer.Items = _history.Items;
         OverlayRenderer.ActiveDraft = _activeDraft;
+        OverlayRenderer.NoteTag = ActiveNoteTag;
+        OverlayRenderer.DpiScale = _currentDpiScale;
         OverlayRenderer.InvalidateVisual();
     }
 

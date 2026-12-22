@@ -29,13 +29,7 @@ public partial class MarkupToolbarControl : WpfUserControl
     public event Action? ConfirmClicked;
 
     public string NoteText => NoteTextBox.Text ?? string.Empty;
-    public string NoteNumberText => NoteNumberBox.Text ?? string.Empty;
-    public bool IsNoteFocused => NoteTextBox.IsKeyboardFocused || NoteNumberBox.IsKeyboardFocused;
-
-    public void SetInitialNoteNumber(int number)
-    {
-        NoteNumberBox.Text = number > 0 ? number.ToString() : "1";
-    }
+    public bool IsNoteFocused => NoteTextBox.IsKeyboardFocused;
 
     public void FocusNoteInput()
     {
@@ -213,40 +207,6 @@ public partial class MarkupToolbarControl : WpfUserControl
     private void OnNoteToggleClick(object sender, RoutedEventArgs e) => NoteToggled?.Invoke();
     private void OnCancelClick(object sender, RoutedEventArgs e) => CancelClicked?.Invoke();
     private void OnConfirmClick(object sender, RoutedEventArgs e) => ConfirmClicked?.Invoke();
-
-    private void OnNoteNumberPreviewTextInput(object sender, TextCompositionEventArgs e)
-    {
-        // Allow digits only
-        e.Handled = !e.Text.All(char.IsDigit);
-    }
-
-    private void OnNoteNumberPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape)
-        {
-            e.Handled = true;
-            NoteEscapeRequested?.Invoke();
-        }
-        else if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            NoteConfirmRequested?.Invoke();
-        }
-        else if (e.Key == Key.Up)
-        {
-            e.Handled = true;
-            int val = int.TryParse(NoteNumberBox.Text, out int n) ? n : 0;
-            NoteNumberBox.Text = Math.Min(999, val + 1).ToString();
-            NoteNumberBox.CaretIndex = NoteNumberBox.Text.Length;
-        }
-        else if (e.Key == Key.Down)
-        {
-            e.Handled = true;
-            int val = int.TryParse(NoteNumberBox.Text, out int n) ? n : 2;
-            NoteNumberBox.Text = Math.Max(1, val - 1).ToString();
-            NoteNumberBox.CaretIndex = NoteNumberBox.Text.Length;
-        }
-    }
 
     private void OnNoteTextBoxPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

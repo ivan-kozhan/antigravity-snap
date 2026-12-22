@@ -61,6 +61,8 @@ public sealed class OverlayRenderElement : FrameworkElement
     public bool ShowResizeHandles { get; set; }
     public IReadOnlyList<MarkupItem>? Items { get; set; }
     public MarkupItem? ActiveDraft { get; set; }
+    public string? NoteTag { get; set; }
+    public float DpiScale { get; set; } = 1.0f;
 
     public OverlayRenderElement()
     {
@@ -102,17 +104,22 @@ public sealed class OverlayRenderElement : FrameworkElement
             new RectangleGeometry(selDip));
         dc.DrawGeometry(DimBrush, null, dimGeo);
 
-        // Render markup annotations clipped to the selection
+        // Render markup annotations (and note tag badge, if any) clipped to the selection
+        Rect noteTagRect = Rect.Empty;
         if (IsEditing)
         {
             dc.PushClip(new RectangleGeometry(selDip));
             MarkupRenderer.RenderWpf(dc, ScreenBitmap, toDipX, toDipY, pixelsPerDip, Items, ActiveDraft);
+            if (!string.IsNullOrWhiteSpace(NoteTag))
+            {
+                noteTagRect = MarkupRenderer.RenderNoteTagWpf(dc, selDip, NoteTag, toDipX, toDipY, pixelsPerDip, DpiScale);
+            }
             dc.Pop();
         }
 
         // Selection border + dimension badge
         dc.DrawRectangle(null, SelectionBorderPen, selDip);
-        DrawSizeBadge(dc, selDip, ActiveSelection.Width, ActiveSelection.Height, pixelsPerDip);
+        DrawSizeBadge(dc, selDip, ActiveSelection.Width, ActiveSelection.Height, pixelsPerDip, noteTagRect);
 
         // 8 resize handles in Selection mode
         if (IsEditing && ShowResizeHandles)
@@ -121,7 +128,7 @@ public sealed class OverlayRenderElement : FrameworkElement
         }
     }
 
-    private void DrawSizeBadge(DrawingContext dc, Rect selDip, int physW, int physH, double pixelsPerDip)
+    private void DrawSizeBadge(DrawingContext dc, Rect selDip, int physW, int physH, double pixelsPerDip, Rect noteTagRect)
     {
         string label = $"{physW} x {physH}";
         var text = new FormattedText(
@@ -140,7 +147,19 @@ public sealed class OverlayRenderElement : FrameworkElement
         double badgeX = selDip.Left;
         double badgeY = selDip.Top - badgeH - 6;
 
-        if (badgeY < 4) badgeY = selDip.Top + 6;
+        if (badgeY < 4)
+        {
+            badgeY = selDip.Top + 6;
+            if (!noteTagRect.IsEmpty)
+            {
+                var candidate = new Rect(badgeX, badgeY, badgeW, badgeH);
+                if (candidate.IntersectsWith(noteTagRect))
+                {
+                    badgeX = noteTagRect.Right + 6;
+                    badgeY = noteTagRect.Top + (noteTagRect.Height - badgeH) * 0.5;
+                }
+            }
+        }
         if (badgeX + badgeW > ActualWidth - 4) badgeX = ActualWidth - badgeW - 4;
 
         dc.DrawRoundedRectangle(BadgeBgBrush, null, new Rect(badgeX, badgeY, badgeW, badgeH), 4, 4);

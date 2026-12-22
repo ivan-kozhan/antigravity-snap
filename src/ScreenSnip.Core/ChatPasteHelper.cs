@@ -4,6 +4,19 @@ namespace ScreenSnip.Core;
 
 public static class ChatPasteHelper
 {
+    private const string TagAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+    public static string GenerateNoteTag()
+    {
+        Span<char> chars = stackalloc char[4];
+        chars[0] = '#';
+        for (int i = 1; i < chars.Length; i++)
+        {
+            chars[i] = TagAlphabet[Random.Shared.Next(TagAlphabet.Length)];
+        }
+        return new string(chars);
+    }
+
     public static string? NormalizeNote(string? note)
     {
         if (string.IsNullOrWhiteSpace(note))
@@ -15,7 +28,7 @@ public static class ChatPasteHelper
         return normalized.Length == 0 ? null : normalized;
     }
 
-    public static string? FormatNoteWithNumber(string? note, string? numberText)
+    public static string? FormatNoteWithTag(string? note, string? tag)
     {
         string? normalized = NormalizeNote(note);
         if (normalized == null)
@@ -23,24 +36,14 @@ public static class ChatPasteHelper
             return null;
         }
 
-        string num = (numberText ?? string.Empty).Trim();
-        return num.Length > 0 ? $"[{num}] {normalized}" : normalized;
+        string trimmedTag = (tag ?? string.Empty).Trim();
+        return trimmedTag.Length > 0 ? $"[{trimmedTag}] {normalized}" : normalized;
     }
 
     public static string? ParseCaptureNote(string? stdout)
     {
         JsonObject? obj = ParseLastJsonLine(stdout);
         return NormalizeNote(obj?["note"]?.GetValue<string>());
-    }
-
-    public static int? ParseCaptureNoteNumber(string? stdout)
-    {
-        JsonObject? obj = ParseLastJsonLine(stdout);
-        if (obj?["noteNumber"]?.GetValue<int>() is int n && n > 0)
-        {
-            return n;
-        }
-        return null;
     }
 
     private static JsonObject? ParseLastJsonLine(string? stdout)

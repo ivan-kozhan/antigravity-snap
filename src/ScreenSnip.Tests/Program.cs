@@ -95,15 +95,15 @@ try
     Assert(ChatPasteHelper.NormalizeNote("   \r\n  ") == null, "Whitespace note should normalize to null");
     Assert(ChatPasteHelper.NormalizeNote("line 1\r\nline 2  ") == "line 1\nline 2", "CRLF note should normalize to LF and trim");
 
-    Assert(ChatPasteHelper.FormatNoteWithNumber("fix header", "1") == "[1] fix header", "FormatNoteWithNumber should prefix [N]");
-    Assert(ChatPasteHelper.FormatNoteWithNumber("fix footer", "2") == "[2] fix footer", "FormatNoteWithNumber should support arbitrary numbers");
-    Assert(ChatPasteHelper.FormatNoteWithNumber("no prefix", "") == "no prefix", "Empty number should omit prefix");
-    Assert(ChatPasteHelper.FormatNoteWithNumber("   ", "1") == null, "Empty note with number should return null");
+    string tag = ChatPasteHelper.GenerateNoteTag();
+    Assert(Regex.IsMatch(tag, @"^#[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}$"), $"Unexpected tag format: {tag}");
 
-    Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\",\"note\":\"[1] fix bug \\r\\nnow \",\"noteNumber\":1}\n") == "[1] fix bug \nnow", "ParseCaptureNote should parse and normalize note");
-    Assert(ChatPasteHelper.ParseCaptureNoteNumber("{\"status\":\"ok\",\"note\":\"[2] hi\",\"noteNumber\":2}\n") == 2, "ParseCaptureNoteNumber should parse noteNumber");
+    Assert(ChatPasteHelper.FormatNoteWithTag("fix header", "#K7M") == "[#K7M] fix header", "FormatNoteWithTag should prefix [#TAG]");
+    Assert(ChatPasteHelper.FormatNoteWithTag("no prefix", "") == "no prefix", "Empty tag should omit prefix");
+    Assert(ChatPasteHelper.FormatNoteWithTag("   ", "#K7M") == null, "Empty note with tag should return null");
+
+    Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\",\"note\":\"[#K7M] fix bug \\r\\nnow \"}\n") == "[#K7M] fix bug \nnow", "ParseCaptureNote should parse and normalize note");
     Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\"}\n") == null, "ParseCaptureNote without note should return null");
-    Assert(ChatPasteHelper.ParseCaptureNoteNumber("{\"status\":\"ok\"}\n") == null, "ParseCaptureNoteNumber without noteNumber should return null");
     Assert(ChatPasteHelper.ParseCaptureNote("not json\n{\"status\":\"ok\",\"note\":\"hello\"}\n") == "hello", "ParseCaptureNote should parse last JSON line");
 
     Console.WriteLine("ALL INTEGRATION TESTS PASSED");
