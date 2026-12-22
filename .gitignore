@@ -6,3 +6,6 @@ bin/
 *.zip
 .DS_Store
 Thumbs.db
+.codegraph/
+.artifacts/
+
