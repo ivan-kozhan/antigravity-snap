@@ -1,0 +1,81 @@
+name: Release Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump type'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+      draft:
+        description: 'Create as draft release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Bump version
+        id: bump
+        shell: pwsh
+        run: |
+          $v = & ./scripts/bump-version.ps1 -Bump "${{ inputs.bump }}"
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Bumped version to $v"
+
+      - name: Run integration tests
+        shell: pwsh
+        run: ./scripts/test-integrations.ps1
+
+      - name: Ensure Inno Setup is installed
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build installer and portable zip
+        shell: pwsh
+        run: ./scripts/build-installer.ps1
+
+      - name: Commit version bump and push tag
+        shell: pwsh
+        run: |
+          $v = "${{ steps.bump.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json plugin.json README.md
+          git commit -m "chore: release v$v"
+          git tag "v$v"
+          git push origin "HEAD:${{ github.ref_name }}" --follow-tags
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.bump.outputs.version }}
+          name: Screen Snip v${{ steps.bump.outputs.version }}
+          draft: ${{ inputs.draft }}
+          generate_release_notes: true
+          files: |
+            dist/ScreenSnip-Setup-v${{ steps.bump.outputs.version }}.exe
+            dist/screen-snip-v${{ steps.bump.outputs.version }}-windows.zip
