@@ -384,17 +384,6 @@ const html = `<!DOCTYPE html>
           </span>
         </label>
 
-        <label class="toggle-row" for="toggle-hide-host">
-          <span class="toggle-text">
-            <span class="toggle-title">Hide Antigravity window while snipping</span>
-            <span class="toggle-sub">Capture windows behind it; restores on finish or cancel</span>
-          </span>
-          <span class="switch">
-            <input id="toggle-hide-host" type="checkbox" />
-            <span class="slider"></span>
-          </span>
-        </label>
-
         <label id="auto-send-row" class="toggle-row" for="toggle-auto-send">
           <span class="toggle-text">
             <span class="toggle-title">Auto-send to current chat after capture</span>

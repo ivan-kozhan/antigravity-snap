@@ -73,18 +73,13 @@ public partial class SnipOverlayWindow : Window
 
     public Rectangle SelectedRect { get; private set; } = Rectangle.Empty;
     public bool Captured { get; private set; }
-    public string ChatNote
-    {
-        get
-        {
-            string raw = (Toolbar.NoteText ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n').Trim();
-            return raw;
-        }
-    }
+    public string ChatNote => ChatPasteHelper.FormatNoteWithNumber(Toolbar.NoteText, Toolbar.NoteNumberText) ?? string.Empty;
+    public int? ChatNoteNumber => int.TryParse(Toolbar.NoteNumberText.Trim(), out int n) && n > 0 ? n : null;
 
-    public SnipOverlayWindow(Bitmap screenBmp, Rectangle virtualBounds)
+    public SnipOverlayWindow(Bitmap screenBmp, Rectangle virtualBounds, int initialNoteNumber = 1)
     {
         InitializeComponent();
+        Toolbar.SetInitialNoteNumber(initialNoteNumber);
 
         _screenBmp = screenBmp;
         _virtualBounds = virtualBounds;

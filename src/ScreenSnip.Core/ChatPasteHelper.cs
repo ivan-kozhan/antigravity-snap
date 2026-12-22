@@ -15,7 +15,35 @@ public static class ChatPasteHelper
         return normalized.Length == 0 ? null : normalized;
     }
 
+    public static string? FormatNoteWithNumber(string? note, string? numberText)
+    {
+        string? normalized = NormalizeNote(note);
+        if (normalized == null)
+        {
+            return null;
+        }
+
+        string num = (numberText ?? string.Empty).Trim();
+        return num.Length > 0 ? $"[{num}] {normalized}" : normalized;
+    }
+
     public static string? ParseCaptureNote(string? stdout)
+    {
+        JsonObject? obj = ParseLastJsonLine(stdout);
+        return NormalizeNote(obj?["note"]?.GetValue<string>());
+    }
+
+    public static int? ParseCaptureNoteNumber(string? stdout)
+    {
+        JsonObject? obj = ParseLastJsonLine(stdout);
+        if (obj?["noteNumber"]?.GetValue<int>() is int n && n > 0)
+        {
+            return n;
+        }
+        return null;
+    }
+
+    private static JsonObject? ParseLastJsonLine(string? stdout)
     {
         if (string.IsNullOrWhiteSpace(stdout))
         {
@@ -31,7 +59,7 @@ public static class ChatPasteHelper
             {
                 if (JsonNode.Parse(line) is JsonObject obj)
                 {
-                    return NormalizeNote(obj["note"]?.GetValue<string>());
+                    return obj;
                 }
             }
             catch

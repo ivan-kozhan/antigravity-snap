@@ -20,7 +20,6 @@ interface CaptureDetail extends CaptureMeta {
 interface PanelSettings {
   autoCaptureOnOpen: boolean;
   autoSend: boolean;
-  hideHost: boolean;
   delayMs: number;
 }
 
@@ -37,7 +36,6 @@ let activeCapture: CaptureDetail | null = null;
 let selectedDelayMs = 0;
 let autoCaptureOnOpen = true;
 let autoSend = false;
-let hideHost = false;
 let isCapturing = false;
 let isSending = false;
 let attachedId: string | null = null;
@@ -56,7 +54,6 @@ const el = {
   snipBtnText: document.getElementById('snip-btn-text') as HTMLSpanElement,
   delayButtons: Array.from(document.querySelectorAll<HTMLButtonElement>('[data-delay]')),
   autoOpenToggle: document.getElementById('toggle-auto-open') as HTMLInputElement,
-  hideHostToggle: document.getElementById('toggle-hide-host') as HTMLInputElement,
   autoSendRow: document.getElementById('auto-send-row') as HTMLLabelElement,
   autoSendToggle: document.getElementById('toggle-auto-send') as HTMLInputElement,
   statusBar: document.getElementById('status-bar') as HTMLDivElement,
@@ -105,7 +102,6 @@ function applySettings(s?: Partial<PanelSettings>) {
   if (!s) return;
   if (typeof s.autoCaptureOnOpen === 'boolean') autoCaptureOnOpen = s.autoCaptureOnOpen;
   if (typeof s.autoSend === 'boolean') autoSend = s.autoSend;
-  if (typeof s.hideHost === 'boolean') hideHost = s.hideHost;
   if (typeof s.delayMs === 'number' && [0, 2000, 4000].includes(s.delayMs)) {
     selectedDelayMs = s.delayMs;
   }
@@ -142,9 +138,6 @@ function render() {
 
   el.autoOpenToggle.checked = autoCaptureOnOpen;
   el.autoOpenToggle.disabled = isCapturing;
-
-  el.hideHostToggle.checked = hideHost;
-  el.hideHostToggle.disabled = isCapturing;
 
   el.autoSendRow.hidden = !canMessage;
   el.autoSendToggle.checked = autoSend;
@@ -308,7 +301,7 @@ async function handleSnip() {
   isCapturing = true;
   setStatus(
     selectedDelayMs > 0
-      ? `Freezing screen in ${selectedDelayMs / 1000}s${hideHost ? ' (host window hidden)' : ''}…`
+      ? `Freezing screen in ${selectedDelayMs / 1000}s…`
       : 'Drag to select any region, release to capture (Esc or right-click to cancel)',
     'info',
   );
@@ -321,7 +314,6 @@ async function handleSnip() {
       name: 'app_capture_region',
       arguments: {
         delayMs: selectedDelayMs,
-        hideHost,
       },
     });
     const sc = (res as {
@@ -418,12 +410,6 @@ el.autoOpenToggle.addEventListener('change', () => {
   autoCaptureOnOpen = el.autoOpenToggle.checked;
   render();
   void persistSettings({ autoCaptureOnOpen });
-});
-
-el.hideHostToggle.addEventListener('change', () => {
-  hideHost = el.hideHostToggle.checked;
-  render();
-  void persistSettings({ hideHost });
 });
 
 el.autoSendToggle.addEventListener('change', () => {

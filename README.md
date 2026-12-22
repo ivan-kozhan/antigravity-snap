@@ -125,7 +125,7 @@ Download this repository (**Code** → **Download ZIP**), unzip, and run:
 | Action | Description |
 | :--- | :--- |
 | `Alt + A` | Start region capture from anywhere |
-| Right-click blue tray icon | Switch Paste Target, change hotkey, toggle auto-paste or window hiding, or exit |
+| Right-click blue tray icon | Switch Paste Target, change hotkey, toggle auto-paste, or exit |
 | `/snip` or *"take a screenshot"* | Have the AI trigger a region capture and inspect the image directly via MCP |
 
 ### Capture Overlay & Inline Markup
@@ -138,7 +138,7 @@ Download this repository (**Code** → **Download ZIP**), unzip, and run:
 | `P` / `3` | Toggle **Freehand Pen** tool |
 | `T` / `4` | Toggle **Text** callout tool |
 | `B` / `5` | Toggle **Mosaic** blur tool (great for redacting API keys & secrets) |
-| `N` | Toggle **Chat Note** input (pasted alongside the screenshot into your AI chat) |
+| `N` | Toggle **Chat Note** input with `[1]` image number prefix (pasted alongside the screenshot into your AI chat) |
 | `Ctrl + Z` | Undo last annotation |
 | `Ctrl + Y` or `Ctrl + Shift + Z` | Redo annotation |
 | `Enter` or `Ctrl + C` | Confirm capture, copy flattened PNG to clipboard, and auto-paste |

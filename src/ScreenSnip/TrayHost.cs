@@ -72,14 +72,14 @@ public sealed class TrayHost : IDisposable
     private TargetPreset _activeTarget;
     private bool _registered;
     private bool _autoPaste = true;
-    private bool _hideHost = true;
     private volatile bool _isCapturing;
     private IntPtr _lastKnownAiHwnd = IntPtr.Zero;
+    private int _nextNoteNumber = 1;
+    private DateTime _lastSnapUtc = DateTime.MinValue;
     private bool _disposed;
 
     private ToolStripMenuItem _snipItem = null!;
     private ToolStripMenuItem _autoPasteItem = null!;
-    private ToolStripMenuItem _hideHostItem = null!;
     private readonly Dictionary<string, ToolStripMenuItem> _presetMenuItems = new();
     private readonly Dictionary<string, ToolStripMenuItem> _targetMenuItems = new();
 
@@ -238,16 +238,6 @@ public sealed class TrayHost : IDisposable
         };
         menu.Items.Add(_autoPasteItem);
 
-        _hideHostItem = new ToolStripMenuItem("Hide target AI window while snipping") { Checked = _hideHost };
-        _hideHostItem.Click += (_, _) =>
-        {
-            _hideHost = !_hideHost;
-            _hideHostItem.Checked = _hideHost;
-            SaveHotkeyConfig();
-            WriteStatus("config_updated");
-        };
-        menu.Items.Add(_hideHostItem);
-
         var hotkeySub = new ToolStripMenuItem("Change Hotkey");
         foreach (HotkeyPreset p in _presets)
         {
@@ -284,15 +274,6 @@ public sealed class TrayHost : IDisposable
     {
         try
         {
-            if (File.Exists(_settingsPath))
-            {
-                var node = JsonNode.Parse(File.ReadAllText(_settingsPath, Encoding.UTF8)) as JsonObject;
-                if (node?["hideHost"]?.GetValue<bool>() is bool hh)
-                {
-                    _hideHost = hh;
-                }
-            }
-
             string cfgPath = GetHotkeyConfigPath();
             if (File.Exists(cfgPath))
             {
@@ -300,7 +281,6 @@ public sealed class TrayHost : IDisposable
                 if (cfg != null)
                 {
                     if (cfg["autoPaste"]?.GetValue<bool>() is bool ap) _autoPaste = ap;
-                    if (cfg["hideHost"]?.GetValue<bool>() is bool hh) _hideHost = hh;
 
                     string? hotkeyId = cfg["hotkey"]?.GetValue<string>();
                     if (!string.IsNullOrEmpty(hotkeyId))
@@ -330,8 +310,7 @@ public sealed class TrayHost : IDisposable
             {
                 hotkey = _activePreset.Id,
                 targetMode = _activeTarget.Id,
-                autoPaste = _autoPaste,
-                hideHost = _hideHost
+                autoPaste = _autoPaste
             }, JsonOptions) + "\n";
             File.WriteAllText(GetHotkeyConfigPath(), json, Encoding.UTF8);
         }
@@ -352,7 +331,6 @@ public sealed class TrayHost : IDisposable
                 standalone = _standalone,
                 pid = Environment.ProcessId,
                 autoPaste = _autoPaste,
-                hideHost = _hideHost,
                 note = note ?? "",
                 updatedAt = DateTime.UtcNow.ToString("o")
             }, JsonOptions) + "\n";
@@ -577,37 +555,31 @@ public sealed class TrayHost : IDisposable
         return bestVisible != IntPtr.Zero ? bestVisible : bestMinimized;
     }
 
-    private IntPtr ResolveTargetWindow(IntPtr fgBeforeSnip, out bool shouldHideTarget)
+    private IntPtr ResolveTargetWindow(IntPtr fgBeforeSnip)
     {
-        shouldHideTarget = false;
         string mode = _activeTarget.Id;
 
         if (mode == "clipboard") return IntPtr.Zero;
 
         if (mode == "active")
         {
-            shouldHideTarget = _hideHost;
             return fgBeforeSnip;
         }
 
         if (mode is "antigravity" or "deepseek")
         {
-            IntPtr pinned = FindWindowByProcessKeyword(_activeTarget.ProcessKeyword);
-            if (pinned != IntPtr.Zero) shouldHideTarget = _hideHost;
-            return pinned;
+            return FindWindowByProcessKeyword(_activeTarget.ProcessKeyword);
         }
 
         string fgName = GetProcessNameLower(fgBeforeSnip);
         if (fgBeforeSnip != IntPtr.Zero && IsKnownAiProcessName(fgName))
         {
             _lastKnownAiHwnd = fgBeforeSnip;
-            shouldHideTarget = _hideHost;
             return fgBeforeSnip;
         }
 
         if (_lastKnownAiHwnd != IntPtr.Zero && NativeMethods.IsWindow(_lastKnownAiHwnd))
         {
-            shouldHideTarget = _hideHost;
             return _lastKnownAiHwnd;
         }
 
@@ -616,7 +588,6 @@ public sealed class TrayHost : IDisposable
             IntPtr found = FindWindowByProcessKeyword(kw);
             if (found != IntPtr.Zero)
             {
-                shouldHideTarget = _hideHost;
                 return found;
             }
         }
@@ -654,13 +625,18 @@ public sealed class TrayHost : IDisposable
     {
         if (target == IntPtr.Zero || !NativeMethods.IsWindow(target)) return;
 
+        IntPtr fg = NativeMethods.GetForegroundWindow();
+        if (fg == target && !NativeMethods.IsIconic(target))
+        {
+            return;
+        }
+
         if (NativeMethods.IsIconic(target))
         {
             NativeMethods.ShowWindowAsync(target, NativeMethods.SW_RESTORE);
             Thread.Sleep(80);
         }
 
-        IntPtr fg = NativeMethods.GetForegroundWindow();
         uint fgThread = fg != IntPtr.Zero ? NativeMethods.GetWindowThreadProcessId(fg, out _) : 0;
         uint targetThread = NativeMethods.GetWindowThreadProcessId(target, out _);
         uint currentThread = NativeMethods.GetCurrentThreadId();
@@ -778,21 +754,21 @@ public sealed class TrayHost : IDisposable
     {
         if (!File.Exists(_captureExe)) return;
 
-        IntPtr targetWindow = ResolveTargetWindow(fgBeforeSnip, out bool shouldHideTarget);
+        IntPtr targetWindow = ResolveTargetWindow(fgBeforeSnip);
 
         string capturesDir = Path.Combine(_dataDir, "captures");
         Directory.CreateDirectory(capturesDir);
         string outPath = Path.Combine(capturesDir, "hotkey_latest.png");
 
-        var args = new StringBuilder();
-        args.Append("--out \"").Append(outPath).Append("\" --delay 0");
-        if (shouldHideTarget &&
-            targetWindow != IntPtr.Zero &&
-            NativeMethods.IsWindowVisible(targetWindow) &&
-            !NativeMethods.IsIconic(targetWindow))
+        // Reset sequential image number after 2 minutes of inactivity
+        if (DateTime.UtcNow - _lastSnapUtc > TimeSpan.FromMinutes(2))
         {
-            args.Append(" --hide-hwnd ").Append(targetWindow.ToInt64());
+            _nextNoteNumber = 1;
         }
+        int noteNumberForSnap = _nextNoteNumber;
+
+        var args = new StringBuilder();
+        args.Append("--out \"").Append(outPath).Append("\" --delay 0 --note-number ").Append(noteNumberForSnap);
 
         var psi = new ProcessStartInfo
         {
@@ -817,6 +793,9 @@ public sealed class TrayHost : IDisposable
         if (exitCode != 0) return;
 
         string? chatNote = ChatPasteHelper.ParseCaptureNote(stdout);
+        int? usedNumber = ChatPasteHelper.ParseCaptureNoteNumber(stdout);
+        _lastSnapUtc = DateTime.UtcNow;
+        _nextNoteNumber = (usedNumber ?? noteNumberForSnap) + 1;
 
         if (_autoPaste && targetWindow != IntPtr.Zero && NativeMethods.IsWindow(targetWindow))
         {

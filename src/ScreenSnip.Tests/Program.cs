@@ -95,8 +95,15 @@ try
     Assert(ChatPasteHelper.NormalizeNote("   \r\n  ") == null, "Whitespace note should normalize to null");
     Assert(ChatPasteHelper.NormalizeNote("line 1\r\nline 2  ") == "line 1\nline 2", "CRLF note should normalize to LF and trim");
 
-    Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\",\"note\":\" fix bug \\r\\nnow \"}\n") == "fix bug \nnow", "ParseCaptureNote should parse and normalize note");
+    Assert(ChatPasteHelper.FormatNoteWithNumber("fix header", "1") == "[1] fix header", "FormatNoteWithNumber should prefix [N]");
+    Assert(ChatPasteHelper.FormatNoteWithNumber("fix footer", "2") == "[2] fix footer", "FormatNoteWithNumber should support arbitrary numbers");
+    Assert(ChatPasteHelper.FormatNoteWithNumber("no prefix", "") == "no prefix", "Empty number should omit prefix");
+    Assert(ChatPasteHelper.FormatNoteWithNumber("   ", "1") == null, "Empty note with number should return null");
+
+    Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\",\"note\":\"[1] fix bug \\r\\nnow \",\"noteNumber\":1}\n") == "[1] fix bug \nnow", "ParseCaptureNote should parse and normalize note");
+    Assert(ChatPasteHelper.ParseCaptureNoteNumber("{\"status\":\"ok\",\"note\":\"[2] hi\",\"noteNumber\":2}\n") == 2, "ParseCaptureNoteNumber should parse noteNumber");
     Assert(ChatPasteHelper.ParseCaptureNote("{\"status\":\"ok\"}\n") == null, "ParseCaptureNote without note should return null");
+    Assert(ChatPasteHelper.ParseCaptureNoteNumber("{\"status\":\"ok\"}\n") == null, "ParseCaptureNoteNumber without noteNumber should return null");
     Assert(ChatPasteHelper.ParseCaptureNote("not json\n{\"status\":\"ok\",\"note\":\"hello\"}\n") == "hello", "ParseCaptureNote should parse last JSON line");
 
     Console.WriteLine("ALL INTEGRATION TESTS PASSED");
