@@ -2,7 +2,7 @@
   "name": "screen-snip",
   "displayName": "Screen Snip",
   "description": "Press Alt + A to snip any screen region and paste it straight into Antigravity, DeepSeek Harness, or other AI apps. Windows only.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": { "name": "shdajshdjk", "url": "https://github.com/shdajshdjk" },
   "homepage": "https://github.com/shdajshdjk/antigravity-screen-snip",
   "repository": "https://github.com/shdajshdjk/antigravity-screen-snip",
