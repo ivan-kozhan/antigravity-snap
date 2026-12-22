@@ -55,12 +55,6 @@ namespace ScreenSnip
         public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
         [DllImport("user32.dll")]
-        public static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
-
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        public static extern int GetWindowTextLength(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
         public static extern IntPtr MonitorFromPoint(POINT pt, uint dwFlags);
 
         [DllImport("shcore.dll")]
@@ -68,7 +62,6 @@ namespace ScreenSnip
 
         public const int SW_HIDE = 0;
         public const int SW_SHOW = 5;
-        public const uint GA_ROOT = 2;
         public const uint MONITOR_DEFAULTTONEAREST = 2;
         public const int MDT_EFFECTIVE_DPI = 0;
 

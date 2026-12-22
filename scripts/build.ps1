@@ -93,7 +93,6 @@ Copy-Item "$repo\scripts\install.ps1" "$out\install.ps1" -Force
 Copy-Item "$repo\scripts\uninstall.ps1" "$out\uninstall.ps1" -Force
 Copy-Item "$repo\install.cmd" "$out\install.cmd" -Force
 Copy-Item "$repo\uninstall.cmd" "$out\uninstall.cmd" -Force
-Copy-Item "$repo\start-standalone.cmd" "$out\start-standalone.cmd" -Force
 
 Write-Host ''
 Write-Host "Build done: $out (v$appVersion)" -ForegroundColor Green

@@ -28,7 +28,7 @@ foreach ($procName in @('ScreenSnip', 'snip-hotkey')) {
 Start-Sleep -Milliseconds 300
 
 New-Item -ItemType Directory -Force -Path $Target | Out-Null
-foreach ($item in @('ScreenSnip.exe', 'plugin.json', 'mcp_config.json', 'README.md', 'LICENSE', 'start-standalone.cmd', 'bin', 'server', 'ui', 'skills', 'assets')) {
+foreach ($item in @('ScreenSnip.exe', 'plugin.json', 'mcp_config.json', 'README.md', 'LICENSE', 'bin', 'server', 'ui', 'skills', 'assets')) {
     $srcPath = Join-Path $pkg $item
     if (Test-Path $srcPath) {
         $dst = Join-Path $Target $item
@@ -72,4 +72,4 @@ if (-not $SkipDeepSeekHarness -and (Test-Path $dshPatch)) {
 
 Write-Host ''
 Write-Host 'Restart Antigravity (or DeepSeek Harness), then press Alt + A to snip.' -ForegroundColor Yellow
-Write-Host 'For other AI apps, double-click start-standalone.cmd to run in standalone mode.' -ForegroundColor DarkCyan
+Write-Host 'For other AI apps, double-click ScreenSnip.exe to run in standalone mode.' -ForegroundColor DarkCyan
