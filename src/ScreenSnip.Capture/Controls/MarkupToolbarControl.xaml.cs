@@ -145,8 +145,7 @@ public partial class MarkupToolbarControl : WpfUserControl
         bool canUndo,
         bool canRedo,
         bool noteOpen,
-        bool placedAbove,
-        int areaCount = 1)
+        bool placedAbove)
     {
         BtnArrow.IsChecked = activeTool == MarkupTool.Arrow;
         BtnRect.IsChecked = activeTool == MarkupTool.Rect;
@@ -156,18 +155,6 @@ public partial class MarkupToolbarControl : WpfUserControl
 
         BtnUndo.IsEnabled = canUndo;
         BtnRedo.IsEnabled = canRedo;
-
-        if (areaCount > 1)
-        {
-            ConfirmCountText.Text = areaCount.ToString();
-            ConfirmCountText.Visibility = Visibility.Visible;
-            BtnConfirm.ToolTip = $"Done — {areaCount} areas (Enter)";
-        }
-        else
-        {
-            ConfirmCountText.Visibility = Visibility.Collapsed;
-            BtnConfirm.ToolTip = "Done (Enter)";
-        }
 
         bool hasNoteText = !string.IsNullOrWhiteSpace(NoteTextBox.Text);
         BtnNote.IsChecked = noteOpen;

@@ -965,8 +965,7 @@ public partial class SnipOverlayWindow : Window
             ActiveArea.History.CanUndo,
             ActiveArea.History.CanRedo,
             _isNoteOpen,
-            placedAbove: false,
-            areaCount: _areas.Count);
+            placedAbove: false);
         Toolbar.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
         double totalW = Toolbar.DesiredSize.Width;
         double totalH = Toolbar.DesiredSize.Height;
@@ -1006,8 +1005,7 @@ public partial class SnipOverlayWindow : Window
                 ActiveArea.History.CanUndo,
                 ActiveArea.History.CanRedo,
                 _isNoteOpen,
-                placedAbove: true,
-                areaCount: _areas.Count);
+                placedAbove: true);
         }
 
         left = Math.Clamp(left, monLeft + margin, Math.Max(monLeft + margin, monRight - totalW - margin));
