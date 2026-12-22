@@ -49,6 +49,7 @@ public partial class SnipOverlayWindow : Window
 
     private OverlayState _state = OverlayState.Selecting;
     private bool _isDraggingSelection;
+    private bool _selectionDragged;
     private DrawingPoint _selStart;
     private DrawingPoint _selCurrent;
 
@@ -275,6 +276,7 @@ public partial class SnipOverlayWindow : Window
         if (_state == OverlayState.Selecting)
         {
             _isDraggingSelection = true;
+            _selectionDragged = false;
             _selStart = pt;
             _selCurrent = pt;
             RootGrid.CaptureMouse();
@@ -346,6 +348,10 @@ public partial class SnipOverlayWindow : Window
             if (_isDraggingSelection)
             {
                 _selCurrent = pt;
+                if (Math.Abs(pt.X - _selStart.X) >= 5 || Math.Abs(pt.Y - _selStart.Y) >= 5)
+                {
+                    _selectionDragged = true;
+                }
                 RedrawOverlay();
             }
             return;
@@ -395,6 +401,10 @@ public partial class SnipOverlayWindow : Window
             _isDraggingSelection = false;
             _selCurrent = pt;
             Rectangle rect = GetSelectingRectangle();
+            if (!_selectionDragged && rect.Width < 5 && rect.Height < 5)
+            {
+                rect = GetScreenBoundsAt(pt);
+            }
             if (rect.Width >= 5 && rect.Height >= 5)
             {
                 SelectedRect = rect;
@@ -762,8 +772,8 @@ public partial class SnipOverlayWindow : Window
         if (_state != OverlayState.Editing || SelectedRect.IsEmpty) return;
 
         var screenAnchor = new DrawingPoint(
-            SelectedRect.Right + _virtualBounds.Left,
-            SelectedRect.Bottom + _virtualBounds.Top);
+            Math.Max(SelectedRect.Left, SelectedRect.Right - 1) + _virtualBounds.Left,
+            Math.Max(SelectedRect.Top, SelectedRect.Bottom - 1) + _virtualBounds.Top);
         Screen screen = Screen.FromPoint(screenAnchor);
         Rectangle monBounds = screen.Bounds;
 
@@ -853,6 +863,20 @@ public partial class SnipOverlayWindow : Window
     private Rectangle GetSelectingRectangle()
     {
         return ClampToScreen(MakeDragRect(_selStart, _selCurrent, false));
+    }
+
+    private Rectangle GetScreenBoundsAt(DrawingPoint physicalPoint)
+    {
+        var virtualPoint = new DrawingPoint(
+            physicalPoint.X + _virtualBounds.Left,
+            physicalPoint.Y + _virtualBounds.Top);
+        Rectangle monBounds = Screen.FromPoint(virtualPoint).Bounds;
+        var relative = new Rectangle(
+            monBounds.Left - _virtualBounds.Left,
+            monBounds.Top - _virtualBounds.Top,
+            monBounds.Width,
+            monBounds.Height);
+        return ClampToScreen(relative);
     }
 
     private Rectangle ClampToScreen(Rectangle r)

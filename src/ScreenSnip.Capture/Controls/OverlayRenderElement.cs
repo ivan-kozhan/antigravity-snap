@@ -174,7 +174,7 @@ public sealed class OverlayRenderElement : FrameworkElement
 
     private void DrawInitialHint(DrawingContext dc, double toDipX, double toDipY, double pixelsPerDip)
     {
-        const string hint = "Drag to select region  |  Esc or right-click to cancel";
+        const string hint = "Drag to select region  |  Click for full screen  |  Esc or right-click to cancel";
         var text = new FormattedText(
             hint,
             CultureInfo.CurrentUICulture,
